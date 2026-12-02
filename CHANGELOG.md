@@ -13,6 +13,8 @@ GitHub Releases, Android) is free, keeps the test rides and installs next to the
 - License: PolyForm Strict 1.0.0 (source available, no redistribution, no store uploads by others).
 - Privacy policy (PRIVACY.md) linked in Help → About; publishing checklist in docs/store/.
 - Credit fixed: Mario Koppe.
+- Curve detection: circling a car park at the end of a ride no longer counts as one huge curve
+  (more than a full circle below 30 km/h is dropped). Saved rides are recounted.
 - CI compiles the Android (both editions) and iOS code on every push.
 
 ## Unreleased
