@@ -15,12 +15,16 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(InboxPlugin.class);
         registerPlugin(SetupPlugin.class);
         super.onCreate(savedInstanceState);
-        InboxPlugin.handle(this, getIntent());
+        // reopened from Recents or recreated: the old "open with" intent is replayed, don't import again
+        boolean replay = savedInstanceState != null || (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0;
+        if (!replay) InboxPlugin.handle(this, getIntent());
+        setIntent(new Intent(Intent.ACTION_MAIN));
     }
 
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         InboxPlugin.handle(this, intent);
+        setIntent(new Intent(Intent.ACTION_MAIN));
     }
 }

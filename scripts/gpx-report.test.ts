@@ -7,11 +7,21 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { analyzeTrack } from '../src/logic/analyze';
-import { parseGpx, prepareImport } from '../src/logic/gpx';
+import { fileHash, parseGpx, prepareImport } from '../src/logic/gpx';
 import type { Sensitivity } from '../src/logic/curves';
 
 const dir = join(__dirname, '..', 'test-data', 'gpx-files');
-const files = existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith('.gpx')) : [];
+// the same ride downloaded twice ("…(1).gpx") is reported once; same name with other content is kept
+const seen = new Set<string>();
+const files = existsSync(dir)
+  ? readdirSync(dir, { recursive: true, encoding: 'utf8' })
+      .filter((f) => f.endsWith('.gpx'))
+      .sort((a, b) => a.length - b.length || a.localeCompare(b)) // the original before its "(1)" copy
+      .filter((f) => {
+        const h = fileHash(readFileSync(join(dir, f), 'utf8'));
+        return !seen.has(h) && !!seen.add(h);
+      })
+  : [];
 const sens = (process.env.SENS as Sensitivity) ?? 'normal';
 
 describe.skipIf(!files.length)('GPX tuning report', () => {
@@ -37,7 +47,7 @@ describe.skipIf(!files.length)('GPX tuning report', () => {
           ...c,
           seg: prep.fixes.filter((x) => x.t >= c.t && x.t <= (c.endT ?? c.t)).map((x) => [x.lat, x.lon]),
         }));
-        writeFileSync(join(process.env.REPORT_OUT, `${f}.json`), JSON.stringify({ track, curves }));
+        writeFileSync(join(process.env.REPORT_OUT, `${f.split("/").pop()}.json`), JSON.stringify({ track, curves }));
       }
     });
   }

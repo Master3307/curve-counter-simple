@@ -93,6 +93,23 @@ OpenStreetMap by rendering the track and the detected curves on the map.
 - Trade-off: manoeuvring in a parking lot can count; such slow, very tight turns (≥ 3°/m below
   10 km/h) get lower confidence and are marked "unsure".
 
+### v1.1: the gyroscope on real 1.0.0 rides
+
+Seven rides recorded with v1.0 (24 Nov – 2 Dec, scooter and car) showed curves of 585°–4168° near
+home and at the end of rides. Cause: the gyro, not the GPS. While parking and walking, the phone is
+picked up and pocketed (one fix had −147° in a second at 1 m moved), and after such a stop the gyro
+bias can be wrong: one ride went straight at 18 km/h while the gyro said −20° every second. The old
+fusion trusted the gyro fully whenever it disagreed by > 25°, and trust only dropped on clear turns
+going the *other* way. Changes:
+- gyro turning per fix is capped to `distance moved / 3 m` (tightest possible turn) + 5°;
+- no gyro turning is collected while standing or while movement isn't confirmed yet;
+- on a big disagreement the *calmer* source wins (positions lag but don't lose angle);
+- trust is also judged when the gyro alone sees a lot of turning, and "agree" needs a similar size;
+- after the ride, a curve > 360° at < 15 km/h average is dropped (parking, pushing, drift).
+
+Result: the v0.9 rides and both planned routes give exactly the same counts as before; on the 1.0
+rides only real ramp loops and roundabouts stay above 250°.
+
 ### Confidence
 
 `0.35 × clear angle margin + 0.35 × source agreement + 0.3 × GPS accuracy` (− 0.25 for slow, very

@@ -310,9 +310,14 @@ export function tiltBetween(g: [number, number, number], ref: [number, number, n
   return (Math.acos(Math.max(-1, Math.min(1, dot))) * 180) / Math.PI;
 }
 
+/** tightest turn a bike / scooter / car can drive, m (gyro plausibility) */
+const MIN_RADIUS = 3;
+
 export class CurveDetector {
   private o: CurveOptions;
   private last: Fix | null = null;
+  /** previous fix of any kind (also skipped ones), for the gyro limit */
+  private yawPrev: Fix | null = null;
   /** last few accepted positions, for light smoothing */
   private recent: { lat: number; lon: number; speed: number; t: number }[] = [];
   private prevPos: { lat: number; lon: number; t: number } | null = null;
@@ -353,9 +358,17 @@ export class CurveDetector {
     const out: Curve[] = [];
     // the gyro turning of every fix counts, also of fixes that are skipped below
     if (fix.yaw != null && Number.isFinite(fix.yaw)) {
-      this.altPending += fix.yaw;
+      // a vehicle can't turn tighter than ~3 m radius: more gyro turning than the distance moved
+      // allows is the phone being handled (pocket, hand, walking), not the road
+      // measured from the previous fix of any kind: yaw is the turn since that fix, also when it was skipped
+      const prev = this.yawPrev;
+      const dt = prev ? Math.max(0, (fix.t - prev.t) / 1000) : 1;
+      const moved = fix.speed != null ? fix.speed * dt : prev ? distance(prev, fix) : 0;
+      const max = (moved / MIN_RADIUS) * (180 / Math.PI) + 5;
+      this.altPending += Math.max(-max, Math.min(max, fix.yaw));
       this.altKind = 'g';
     }
+    this.yawPrev = fix;
     if (fix.accuracy > this.o.maxAccuracy) return out;
 
     let speed = fix.speed ?? 0;
@@ -385,6 +398,8 @@ export class CurveDetector {
       this.warm = null;
       this.stopT ??= fix.t;
       this.prevBearing = null;
+      // a standing vehicle doesn't turn: gyro turning now is the phone being handled
+      this.altPending = 0;
       return out;
     }
     // after standing ≥ 30 s (indoors, long stop) GPS often "drives off" on its own when the
@@ -398,6 +413,7 @@ export class CurveDetector {
       const net = distance(warm[0].fix, warm[warm.length - 1].fix);
       if (warm.length < 4 || path < 15 || net < 0.5 * path) {
         if (warm.length > 30) this.warm = warm.slice(-10);
+        this.altPending = 0; // not moving for sure yet (walking, carrying the phone)
         return out;
       }
       this.warm = null;
@@ -476,6 +492,7 @@ export class CurveDetector {
 
   private resetTrack() {
     this.last = null;
+    this.yawPrev = null;
     this.recent = [];
     this.prevPos = null;
     this.carry = 0;
@@ -532,8 +549,10 @@ export class CurveDetector {
       if (this.agreeBuf.length > 10) this.agreeBuf.shift();
       const ps = this.agreeBuf.reduce((a, x) => a + x[0], 0);
       const as = this.agreeBuf.reduce((a, x) => a + x[1], 0);
-      if (Math.abs(ps) > 45 && speed > 3) {
-        const ok = Math.sign(ps) === Math.sign(as) && Math.abs(as) > Math.abs(ps) * 0.4;
+      // judged where either source saw clear turning; agreeing means same way AND similar size
+      // (a drifting gyro or a phone spinning in a pocket turns far more than the road)
+      if (this.agreeBuf.length === 10 && (Math.abs(ps) > 45 || Math.abs(as) > 90) && speed > 3) {
+        const ok = Math.sign(ps) === Math.sign(as) && Math.abs(as) > Math.abs(ps) * 0.4 && Math.abs(as) < Math.abs(ps) * 2.5 + 30;
         this.altTrust = 0.9 * this.altTrust + 0.1 * (ok ? 1 : 0);
       }
     } else {
@@ -542,7 +561,10 @@ export class CurveDetector {
     if (altTurn != null && this.altTrust < 0.5) altTurn = null;
     if (altTurn != null) {
       const wAlt = alt === 'g' ? 0.65 : 0.5;
-      turn = Math.abs(posTurn - altTurn) > 25 ? altTurn : (1 - wAlt) * posTurn + wAlt * altTurn;
+      // big disagreement: trust the calmer source (a position jump, or a phone spinning in a pocket)
+      // (positions only lag, they don't lose angle: a real sharp corner still adds up)
+      if (Math.abs(posTurn - altTurn) > 25) turn = Math.abs(altTurn) < Math.abs(posTurn) ? altTurn : posTurn;
+      else turn = (1 - wAlt) * posTurn + wAlt * altTurn;
     }
     const s: Step = { d: this.dist, t: p.t, lat: p.lat, lon: p.lon, speed, turn, posTurn, altTurn, alt: altTurn == null ? '' : alt, accuracy: fix.accuracy, g: fix.g };
     this.learnUpright(s);

@@ -93,6 +93,7 @@ export function writeGeoJson(ride: GpxRide, fixes: Fix[], opts: ExportOptions = 
         left: ride.left,
         right: ride.right,
         distance_m: Math.round(ride.distanceM),
+        ...(ride.app ? { app: ride.app } : {}),
         ...(times ? { start: iso(ride.startedAt), coordTimes: fixes.map((f) => iso(f.t)) } : {}),
         ...(times ? { speeds_kmh: fixes.map((f) => (f.speed != null ? r(f.speed * 3.6, 1) : null)) } : {}),
       },

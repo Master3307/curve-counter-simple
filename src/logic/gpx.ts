@@ -28,6 +28,8 @@ export interface GpxRide {
   right: number;
   distanceM: number;
   curves: Curve[];
+  /** app version and the settings the curves were counted with, for debugging (scc:app) */
+  app?: Record<string, string | number | boolean | null | undefined>;
 }
 
 export interface ExportOptions {
@@ -52,7 +54,14 @@ export function writeGpx(ride: GpxRide, fixes: Fix[], opts: ExportOptions = {}):
   out.push(
     `<gpx version="1.1" creator="${APP_CREATOR}" xmlns="http://www.topografix.com/GPX/1/1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:scc="${SCC_NS}" xsi:schemaLocation="http://www.topografix.com/GPX/1/1 http://www.topografix.com/GPX/1/1/gpx.xsd">`,
   );
-  out.push(`  <metadata><name>${esc(ride.name)}</name>${times ? `<time>${iso(ride.startedAt)}</time>` : ''}</metadata>`);
+  const app = Object.entries(ride.app ?? {})
+    .filter(([, v]) => v != null)
+    .map(([k, v]) => ` ${k}="${esc(String(v))}"`)
+    .join('');
+  out.push(
+    `  <metadata><name>${esc(ride.name)}</name>${times ? `<time>${iso(ride.startedAt)}</time>` : ''}` +
+      `${app ? `<extensions><scc:app${app}/></extensions>` : ''}</metadata>`,
+  );
   if (curves) {
     for (const c of ride.curves) {
       out.push(

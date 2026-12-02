@@ -138,6 +138,7 @@ export function HelpScreen({ checks, onRecheck }: { checks: Checks; onRecheck: (
           <ExtLink href={GITHUB_USER}>Korbinian</ExtLink> (
           <ExtLink href={OPENUSERJS}>MrKoby07</ExtLink>)
         </p>
+        <p>{t.thanks}</p>
         <p className="about-links">
           <ExtLink href={GITHUB_USER}>GitHub: Master3307 ↗</ExtLink>
           <br />

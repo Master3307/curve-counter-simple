@@ -1,5 +1,25 @@
 # Changelog
 
+## Unreleased
+
+Curve detection (checked on 7 real rides recorded with 1.0.0)
+- No more giant "curves" (600–4000°) at the end of rides: the gyroscope was counting the phone
+  being handled (pocket, hand, walking to the door) and a gyro whose bias drifted on a straight.
+  Gyro turning is now capped to what the distance moved allows, a gyro that turns far more than the
+  road loses trust, and a curve of more than a full circle at walking pace is dropped.
+  Saved rides are recounted automatically.
+
+Fixes
+- The ride showed up as two notifications on the phone. The extra copy for Wear OS watches is now
+  off by default (Settings → "Show ride on a watch").
+- After importing a file, opening the app again from Recents offered the same import again.
+
+New
+- Exported files (GPX, GeoJSON) contain the app version and the curve settings they were counted
+  with (`<scc:app>` in the GPX metadata), for bug reports.
+- Thanks to Mario Koppa in Help → About.
+- Calmer ride details list.
+
 ## 1.0.0 – 2026-11-24
 
 **New name: Curve Counter Simple** – new app ID (`com.korbi.curvecountersimple`) and a new signing

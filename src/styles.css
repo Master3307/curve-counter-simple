@@ -725,9 +725,20 @@ small {
   margin: 0.6rem 0 0;
   font-size: 1.05rem;
 }
+/* stats read as a calm list, not a wall of bold sentences */
 .detail-line {
   margin: 0;
   font-weight: 700;
+}
+.details > .detail-line {
+  padding: 0.5rem 0;
+  font-weight: 600;
+  line-height: 1.35;
+  border-bottom: 1px solid var(--line);
+}
+/* cancels the grid gap of .details so the lines sit flush between their dividers */
+.details > .detail-line + .detail-line {
+  margin-top: -0.6rem;
 }
 .classes {
   display: grid;

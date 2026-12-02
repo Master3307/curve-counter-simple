@@ -204,7 +204,8 @@ export const DEFAULT_SETTINGS: Settings = {
   theme: 'system',
   haptics: true,
   power: 'balanced',
-  watch: true,
+  /** off: on the phone it is a second notification next to the permanent one */
+  watch: false,
   scenery: true,
   onboarded: false,
   confirmed: [],
@@ -321,10 +322,15 @@ export const useStore = create<State>()(
     }),
     {
       name: 'curve-tracker',
-      version: 2,
+      version: 3,
       storage: createJSONStorage(() => prefsStorage),
       partialize: (s) => ({ rides: s.rides, routes: s.routes, activeId: s.activeId, phase: s.phase, session: s.session, settings: s.settings }),
-      migrate: (persisted) => persisted as State,
+      migrate: (persisted, version) => {
+        const p = persisted as State;
+        // v3: the watch copy showed as a second notification on every phone; now opt-in
+        if (version < 3 && p?.settings) p.settings = { ...p.settings, watch: false };
+        return p;
+      },
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<State>;
         return { ...current, ...p, routes: p.routes ?? [], settings: { ...DEFAULT_SETTINGS, ...p.settings } };

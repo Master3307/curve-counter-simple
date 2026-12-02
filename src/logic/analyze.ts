@@ -20,9 +20,11 @@ import { motionStats, type MotionStats } from './motion';
  * then recounted on the next app start.
  * 1 = v0.1/0.2 · 2 = wide-sweeper pass + curve length · 3 = curve speeds from the turning part,
  * S-bend length fix · 4 = v1.0: standstill freeze, slow turns count, spike/jump rejection,
- * course + gyro fusion, straight splitting, reversal check, jog filter, confidence
+ * course + gyro fusion, straight splitting, reversal check, jog filter, confidence ·
+ * 5 = v1.1: gyro turning capped to what the distance moved allows, gyro loses trust when it turns
+ * far more than the road, no gyro while standing, no slow curves over 360°
  */
-export const ALGO_VERSION = 4;
+export const ALGO_VERSION = 5;
 
 export interface Analysis {
   curves: Curve[];
@@ -116,7 +118,11 @@ export function analyzeTrack(fixes: Fix[], sensitivity: Sensitivity): Analysis {
     height.push(f);
   }
   found.push(...curves.flush());
-  found = dropJogs(found, fixes).sort((a, b) => a.t - b.t);
+  found = dropJogs(found, fixes)
+    // more than a full circle at walking pace: parking, pushing, GPS drift at home – not a road.
+    // After the ride only (like the jog filter): the live counter may briefly show one more.
+    .filter((c) => !(c.angle > 360 && c.avgSpeed < 15 / 3.6))
+    .sort((a, b) => a.t - b.t);
   const t = stats.totals();
   return {
     curves: found,

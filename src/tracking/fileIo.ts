@@ -48,7 +48,19 @@ async function fileFor(r: Ride, format: Format, opts: ExportOptions): Promise<Ou
   const fixes = r.hasTrack ? await loadTrack(r.id) : null;
   if (!fixes?.length) return null;
   const name = rideName(r) ?? baseName(r);
-  const data = writeFormat(format, { name, startedAt: r.startedAt, left: r.left, right: r.right, distanceM: r.distanceM, curves: r.curves }, fixes, opts);
+  const set = st().settings;
+  const app = {
+    version: __APP_VERSION__,
+    platform: Capacitor.getPlatform(),
+    algo: r.algo,
+    sensitivity: r.sensitivity,
+    mode: r.mode,
+    source: r.source,
+    auto: set.auto,
+    pauseMinutes: set.pauseMinutes,
+    power: set.power,
+  };
+  const data = writeFormat(format, { name, startedAt: r.startedAt, left: r.left, right: r.right, distanceM: r.distanceM, curves: r.curves, app }, fixes, opts);
   return { name: `${baseName(r)}.${format}`, mime: MIME[format], data };
 }
 
@@ -227,8 +239,10 @@ export function watchInbox() {
     return;
   }
   // iPhone: "Open in Curve Counter Simple" starts the app with a file:// URL
+  const seen = new Set<string>(); // cold start: getLaunchUrl and appUrlOpen both deliver the same file
   const open = async (url: string) => {
-    if (!url.startsWith('file:')) return;
+    if (!url.startsWith('file:') || seen.has(url)) return;
+    seen.add(url);
     try {
       const r = await Filesystem.readFile({ path: url });
       const data = typeof r.data === 'string' ? fromBase64(r.data) : new Uint8Array(await r.data.arrayBuffer());

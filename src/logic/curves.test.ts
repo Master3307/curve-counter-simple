@@ -1,6 +1,6 @@
 import { CurveDetector, type Curve } from './curves';
 import { simulate, type Leg } from './simulate';
-import type { Fix } from './geo';
+import { angleDiff, bearing, type Fix } from './geo';
 
 function run(fixes: Fix[], opts = {}): Curve[] {
   const d = new CurveDetector(opts);
@@ -16,6 +16,27 @@ describe('CurveDetector', () => {
 
   it('counts nothing on a straight road with GPS noise', () => {
     expect(run(simulate([{ kind: 'straight', length: 3000, speedKmh: 70 }], { noise: 1.5, seed: 7 }))).toHaveLength(0);
+  });
+
+  it('ignores a gyro that spins on a straight road (phone in a pocket, wrong bias)', () => {
+    // real 1.0.0 ride: 18 km/h straight on, gyro said −20° every second
+    const fixes = simulate([{ kind: 'straight', length: 3000, speedKmh: 18 }]).map((f) => ({ ...f, yaw: -20 }));
+    expect(run(fixes)).toHaveLength(0);
+  });
+
+  it('still counts a real curve with an honest gyro', () => {
+    const fixes = simulate([
+      { kind: 'straight', length: 300, speedKmh: 50 },
+      { kind: 'arc', radius: 60, angle: 90, speedKmh: 40 },
+      { kind: 'straight', length: 300, speedKmh: 50 },
+    ]);
+    // gyro = true heading change per fix
+    const hd = fixes.map((f, i) => (i ? bearing(fixes[i - 1], f) : 0));
+    const withYaw = fixes.map((f, i) => ({ ...f, yaw: i > 1 ? angleDiff(hd[i - 1], hd[i]) : 0 }));
+    const c = run(withYaw);
+    expect(dirs(c)).toBe('R');
+    expect(c[0].angle).toBeGreaterThan(75);
+    expect(c[0].angle).toBeLessThan(105);
   });
 
   it('counts one right curve', () => {

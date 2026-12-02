@@ -14,6 +14,16 @@ const LEGS: Leg[] = [
 const FIXES = simulate(LEGS, { noise: 1, seed: 4, t0: Date.UTC(2026, 5, 1, 9) }).map((f, i) => ({ ...f, alt: 500 + i * 0.2 }));
 
 describe('GPX', () => {
+  it('writes app version and tracking settings into the metadata (scc:app)', () => {
+    const a = analyzeTrack(FIXES, 'normal');
+    const app = { version: '1.1.0', algo: 5, sensitivity: 'normal', auto: false, power: undefined };
+    const xml = writeGpx({ name: 'x', startedAt: FIXES[0].t, left: a.left, right: a.right, distanceM: a.distanceM, curves: a.curves, app }, FIXES);
+    expect(xml).toContain('<metadata><name>x</name><time>');
+    expect(xml).toContain('<extensions><scc:app version="1.1.0" algo="5" sensitivity="normal" auto="false"/></extensions></metadata>');
+    expect(parseGpx(xml).name).toBe('x');
+    expect(prepareImport(parseGpx(xml)).fixes).toHaveLength(FIXES.length);
+  });
+
   it('export → import gives the same ride', () => {
     const a = analyzeTrack(FIXES, 'normal');
     const xml = writeGpx({ name: 'Test & <ride>', startedAt: FIXES[0].t, left: a.left, right: a.right, distanceM: a.distanceM, curves: a.curves }, FIXES);
