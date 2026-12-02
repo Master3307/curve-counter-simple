@@ -312,6 +312,8 @@ export function tiltBetween(g: [number, number, number], ref: [number, number, n
 
 /** tightest turn a bike / scooter / car can drive, m (gyro plausibility) */
 const MIN_RADIUS = 3;
+/** Most a vehicle can turn while moving `movedM` metres, degrees (+5° for sensor noise). */
+export const maxTurnDeg = (movedM: number) => (movedM / MIN_RADIUS) * (180 / Math.PI) + 5;
 
 export class CurveDetector {
   private o: CurveOptions;
@@ -364,7 +366,7 @@ export class CurveDetector {
       const prev = this.yawPrev;
       const dt = prev ? Math.max(0, (fix.t - prev.t) / 1000) : 1;
       const moved = fix.speed != null ? fix.speed * dt : prev ? distance(prev, fix) : 0;
-      const max = (moved / MIN_RADIUS) * (180 / Math.PI) + 5;
+      const max = maxTurnDeg(moved);
       this.altPending += Math.max(-max, Math.min(max, fix.yaw));
       this.altKind = 'g';
     }

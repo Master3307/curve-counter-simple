@@ -69,7 +69,8 @@ public class RecorderService extends Service implements LocationListener, Sensor
     private static volatile String title;
     private static volatile String text;
     private static volatile String power = "balanced";
-    private static volatile boolean watch = true;
+    // off until the app says otherwise: after a sticky restart there is no intent to tell
+    private static volatile boolean watch = false;
 
     private PowerManager.WakeLock wakeLock;
     /** location + sensor callbacks run here: writing + height conversion must not block the UI */
@@ -135,7 +136,7 @@ public class RecorderService extends Service implements LocationListener, Sensor
         FixLog log = FixLog.get(this);
         String newSession = intent != null ? intent.getStringExtra(EXTRA_SESSION) : null;
         if (intent != null && intent.hasExtra(EXTRA_POWER)) power = intent.getStringExtra(EXTRA_POWER);
-        if (intent != null && intent.hasExtra(EXTRA_WATCH)) watch = intent.getBooleanExtra(EXTRA_WATCH, true);
+        if (intent != null && intent.hasExtra(EXTRA_WATCH)) watch = intent.getBooleanExtra(EXTRA_WATCH, false);
         if (newSession != null && !newSession.equals(log.sessionId())) {
             try {
                 log.start(newSession);

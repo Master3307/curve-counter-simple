@@ -32,7 +32,7 @@ public class RecorderPlugin extends Plugin {
             return;
         }
         try {
-            RecorderService.start(getContext(), id, call.getString("power", "balanced"), call.getBoolean("watch", true));
+            RecorderService.start(getContext(), id, call.getString("power", "balanced"), call.getBoolean("watch", false));
             call.resolve();
         } catch (Exception e) {
             call.reject("could not start recording", e);

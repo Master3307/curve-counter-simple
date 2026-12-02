@@ -243,6 +243,7 @@ export function watchInbox() {
   const open = async (url: string) => {
     if (!url.startsWith('file:') || seen.has(url)) return;
     seen.add(url);
+    setTimeout(() => seen.delete(url), 10_000); // a later, real second open must still work
     try {
       const r = await Filesystem.readFile({ path: url });
       const data = typeof r.data === 'string' ? fromBase64(r.data) : new Uint8Array(await r.data.arrayBuffer());

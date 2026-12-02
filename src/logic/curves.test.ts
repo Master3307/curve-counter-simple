@@ -1,4 +1,4 @@
-import { CurveDetector, type Curve } from './curves';
+import { CurveDetector, maxTurnDeg, type Curve } from './curves';
 import { simulate, type Leg } from './simulate';
 import { angleDiff, bearing, type Fix } from './geo';
 
@@ -22,6 +22,12 @@ describe('CurveDetector', () => {
     // real 1.0.0 ride: 18 km/h straight on, gyro said −20° every second
     const fixes = simulate([{ kind: 'straight', length: 3000, speedKmh: 18 }]).map((f) => ({ ...f, yaw: -20 }));
     expect(run(fixes)).toHaveLength(0);
+  });
+
+  it('limits gyro turning to a 3 m radius for the distance moved', () => {
+    expect(maxTurnDeg(0)).toBe(5); // standing: only sensor noise
+    expect(maxTurnDeg(1)).toBeCloseTo(24.1, 1); // walking pace, 1 s: a hand-held phone turns far more
+    expect(maxTurnDeg(3 * Math.PI)).toBeCloseTo(185, 1); // half a circle of r = 3 m: a U-turn fits
   });
 
   it('still counts a real curve with an honest gyro', () => {
