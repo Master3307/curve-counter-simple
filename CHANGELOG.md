@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.0 – 2026-12-02
 
 Curve detection (checked on 7 real rides recorded with 1.0.0)
 - No more giant "curves" (600–4000°) at the end of rides: the gyroscope was counting the phone
