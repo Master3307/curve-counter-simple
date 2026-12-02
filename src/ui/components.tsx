@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { useEffect, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { tapFeedback } from '../native';
-import { useStore, useT } from '../store';
+import { isLocked, useStore, useT } from '../store';
 
 /* ---------- question dialog (big buttons, one question) ---------- */
 
@@ -215,5 +215,25 @@ export function ExtLink({ href, children, className = '' }: { href: string; chil
     <a className={`ext-link ${className}`} href={href} target="_blank" rel="noopener noreferrer">
       {children}
     </a>
+  );
+}
+
+/* ---------- export button: greyed out with a lock until the app is unlocked ---------- */
+
+export function ExportButton({ className, onClick, children }: { className: string; onClick: () => void; children: ReactNode }) {
+  const t = useT();
+  const locked = useStore((s) => isLocked(s));
+  if (!locked)
+    return (
+      <button className={className} onClick={onClick}>
+        {children}
+      </button>
+    );
+  // still tappable (explains why), but looks and reads as unavailable
+  return (
+    <button className={`${className} locked`} aria-disabled="true" aria-description={t.exportLocked} onClick={() => useStore.getState().openPaywall('export')}>
+      <span aria-hidden="true">🔒 </span>
+      {children}
+    </button>
   );
 }

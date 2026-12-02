@@ -49,6 +49,11 @@ export async function setupShot() {
     rides,
     routes: [{ id: 'x1', name: lang === 'de' ? 'Hausrunde Kochelsee' : 'Home loop', rideIds: ['r1', 'r2', 'r3'] }],
   });
+  // ?edition=store: the store edition with its free rides used up (paywall screenshots)
+  if (new URLSearchParams(location.search).get('edition') === 'store') {
+    useStore.setState({ edition: 'store', license: { used: 2, unlocked: false }, price: '1,99 €' });
+    if (shot === 'paywall') useStore.getState().openPaywall('ride');
+  }
   const tabs: Record<string, Tab> = { ride: 'ride', riding: 'ride', rides: 'rides', details: 'rides', routes: 'rides', map: 'rides', share: 'rides', settings: 'settings', help: 'help' };
   s.setTab(tabs[shot] ?? 'ride');
   if (shot === 'riding') {

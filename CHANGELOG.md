@@ -1,5 +1,25 @@
 # Changelog
 
+## Unreleased
+
+**Two editions.** The store edition (Google Play, App Store) has 2 free rides, then a one-time
+unlock bought in the app (Google Play Billing / StoreKit). The dev edition ("Curve Counter Dev",
+GitHub Releases, Android) is free, keeps the test rides and installs next to the store app.
+
+- Store edition: export and share are greyed out until unlocked; old rides stay viewable and
+  deletable; "Restore purchase" in Settings; test rides removed.
+- System look: iOS-style tab bar and sheets on iPhone, Material 3 navigation bar on Android, status
+  bar follows light / dark mode.
+- License: PolyForm Strict 1.0.0 (source available, no redistribution, no store uploads by others).
+- Privacy policy (PRIVACY.md) linked in Help → About; publishing checklist in docs/store/.
+- Credit fixed: Mario Koppe.
+- CI compiles the Android (both editions) and iOS code on every push.
+
+## Unreleased
+
+- KML/KMZ and CSV exports now also carry the app version and curve settings (KML `ExtendedData`,
+  a `#` comment line above the CSV header). CSV import skips such comment lines.
+
 ## 1.1.0 – 2026-12-02
 
 Curve detection (checked on 7 real rides recorded with 1.0.0)
@@ -17,7 +37,7 @@ Fixes
 New
 - Exported files (GPX, GeoJSON) contain the app version and the curve settings they were counted
   with (`<scc:app>` in the GPX metadata), for bug reports.
-- Thanks to Mario Koppa in Help → About.
+- Thanks to Mario Koppe in Help → About.
 - Calmer ride details list.
 
 ## 1.0.0 – 2026-11-24

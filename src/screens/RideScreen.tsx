@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { useStore, useT } from '../store';
+import { canRide, isLocked, useStore, useT } from '../store';
+import { FreeRidesBanner } from '../ui/Paywall';
 import { startRide, stopRide } from '../tracking/engine';
 import { confirm } from '../ui/components';
 import { startGuard } from '../ui/SetupCheck';
@@ -24,6 +25,8 @@ export function RideScreen({ problems }: { problems: number }) {
   const live = useStore((s) => s.live);
   const { units, lang } = useStore((s) => s.settings);
   const setTab = useStore((s) => s.setTab);
+  const rideAllowed = useStore((s) => canRide(s));
+  const locked = useStore((s) => isLocked(s));
   const now = useNow(phase === 'riding');
 
   const left = ride?.left ?? 0;
@@ -31,7 +34,7 @@ export function RideScreen({ problems }: { problems: number }) {
   const elapsed = ride ? (ride.endedAt ?? now) - ride.startedAt : 0;
 
   const status =
-    phase === 'riding' ? t.statusRiding(fmtDuration(elapsed)) : phase === 'armed' ? t.statusArmed : phase === 'watching' ? t.statusWatching : t.statusOff;
+    phase === 'off' && !rideAllowed ? t.freeNone : phase === 'riding' ? t.statusRiding(fmtDuration(elapsed)) : phase === 'armed' ? t.statusArmed : phase === 'watching' ? t.statusWatching : t.statusOff;
 
   const onMain = async () => {
     tapFeedback(true);
@@ -39,6 +42,8 @@ export function RideScreen({ problems }: { problems: number }) {
       if (await confirm(t.stopConfirm, t.stop, t.cancel, true)) stopRide();
     } else if (phase === 'armed') {
       stopRide();
+    } else if (!canRide(useStore.getState())) {
+      useStore.getState().openPaywall('ride');
     } else if (await startGuard(() => setTab('help'))) {
       startRide();
     }
@@ -47,6 +52,8 @@ export function RideScreen({ problems }: { problems: number }) {
   const onDiscard = async () => {
     if (await confirm(t.discardConfirm, t.discard, t.keep, true)) stopRide(true);
   };
+
+  const blocked = phase === 'off' && !rideAllowed;
 
   return (
     <div className="screen ride-screen">
@@ -124,15 +131,15 @@ export function RideScreen({ problems }: { problems: number }) {
 
       <div className="spacer" />
 
-      <button className={`btn btn-huge ${phase === 'riding' ? 'btn-stop' : phase === 'armed' ? 'btn-ready' : 'btn-go'}`} onClick={onMain}>
-        {phase === 'riding' ? t.stop : phase === 'armed' ? t.cancelReady : t.start}
+      <button className={`btn btn-huge ${phase === 'riding' ? 'btn-stop' : phase === 'armed' ? 'btn-ready' : blocked ? 'btn-go locked' : 'btn-go'}`} onClick={onMain}>
+        {phase === 'riding' ? t.stop : phase === 'armed' ? t.cancelReady : blocked ? `🔒 ${t.unlock}` : t.start}
       </button>
       {phase === 'riding' && (
         <button className="btn btn-link" onClick={onDiscard}>
           {t.discard}
         </button>
       )}
-      {phase !== 'riding' && <p className="hint center">{t.safety}</p>}
+      {phase === 'off' && locked ? <FreeRidesBanner /> : phase !== 'riding' && <p className="hint center">{t.safety}</p>}
     </div>
   );
 }

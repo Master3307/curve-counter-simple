@@ -22,6 +22,9 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<!-- only HTTPS from the system: no export compliance paperwork per upload -->
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Zählt die Kurven deiner Fahrt per GPS. / Counts the curves of your ride using GPS.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>

@@ -1646,3 +1646,128 @@ small {
   min-width: 0;
   max-width: 100%;
 }
+
+/* ---------- unlock (store edition) ---------- */
+.free-banner {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  min-height: 48px;
+  margin-top: 0.4rem;
+  padding: 0.7rem 1rem;
+  border-radius: 16px;
+  background: var(--surface-2);
+  color: var(--ink);
+  text-align: left;
+  font-weight: 600;
+}
+.free-banner span {
+  flex: 1;
+}
+/* greyed out but still tappable: it explains why instead of doing nothing */
+.btn.locked {
+  background: var(--surface-2);
+  color: var(--muted);
+  box-shadow: none;
+}
+.paywall {
+  display: grid;
+  gap: 0.9rem;
+}
+.paywall-lead {
+  margin: 0;
+  font-size: 1.05rem;
+  line-height: 1.4;
+}
+.paywall-list {
+  display: grid;
+  gap: 0.55rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.paywall-list li {
+  position: relative;
+  padding-left: 1.8rem;
+  font-weight: 600;
+}
+.paywall-list li::before {
+  content: '✓';
+  position: absolute;
+  left: 0.2rem;
+  color: var(--go);
+  font-weight: 800;
+}
+.paywall-note {
+  margin: 0;
+  padding: 0.7rem 0.9rem;
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+/* ---------- platform look: iOS tab bar / Material 3 navigation bar ----------
+   Buttons keep the 64 px+ rule everywhere; only the system chrome follows the platform. */
+html[data-platform='ios'] .tabbar {
+  background: color-mix(in srgb, var(--surface) 82%, transparent);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+  border-top: 0.5px solid var(--line);
+}
+html[data-platform='ios'] .tabbar button {
+  min-height: 64px;
+  font-size: 0.68rem;
+  font-weight: 600;
+}
+html[data-platform='ios'] .tabbar button.on {
+  color: var(--go);
+}
+/* iOS marks the selected tab by colour only, no indicator bar */
+html[data-platform='ios'] .tabbar button.on::before {
+  display: none;
+}
+
+html[data-platform='android'] .tabbar {
+  border-top: 0;
+  background: var(--surface-2);
+}
+html[data-platform='android'] .tabbar button {
+  min-height: 80px;
+  gap: 4px;
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+/* Material 3: a pill behind the icon of the selected destination */
+html[data-platform='android'] .tabbar button.on::before {
+  top: 12px;
+  left: calc(50% - 32px);
+  right: auto;
+  width: 64px;
+  height: 32px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--signal) 45%, transparent);
+  z-index: 0;
+}
+html[data-platform='android'] .tabbar button > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* both platforms: a grab handle on bottom sheets */
+html[data-platform='ios'] .sheet::before,
+html[data-platform='android'] .sheet::before {
+  content: '';
+  align-self: center;
+  flex: none;
+  width: 36px;
+  height: 5px;
+  margin-top: 6px;
+  border-radius: 3px;
+  background: var(--line);
+}
+html[data-platform='ios'] .sheet {
+  border-radius: 12px 12px 0 0;
+}
+html[data-platform='android'] .sheet {
+  border-radius: 28px 28px 0 0;
+}

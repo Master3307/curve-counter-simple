@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage, type StateStorage } from 'zustand/middleware';
 import { Preferences } from '@capacitor/preferences';
+import { Capacitor } from '@capacitor/core';
 import type { Curve, Sensitivity } from './logic/curves';
 import type { HeightTotals } from './logic/height';
 import type { MotionStats } from './logic/motion';
@@ -121,8 +122,28 @@ export interface UndoEntry {
   restore: (s: State) => Partial<State>;
 }
 
+/** store = from Google Play / App Store (2 free rides, then the one-time unlock) · dev = GitHub, free */
+export type Edition = 'store' | 'dev';
+export const FREE_RIDES = 2;
+export type PaywallReason = 'ride' | 'export' | 'import' | 'info';
+
+export interface License {
+  /** finished rides (recorded or imported) counted against the free ones; deleting doesn't give them back.
+   * shortcut: kept in app storage, so reinstalling resets it; move to Keychain / Play Integrity if that gets abused */
+  used: number;
+  /** the unlock was bought (cached; the store is asked again on every start) */
+  unlocked: boolean;
+}
+
 export interface State {
   rides: Ride[];
+  license: License;
+  /** not persisted: comes from the native app on every start */
+  edition: Edition;
+  /** not persisted: localized price from the store, e.g. "1,99 €" */
+  price: string | null;
+  /** not persisted: the unlock screen is open, and why */
+  paywall: PaywallReason | null;
   routes: Route[];
   activeId: string | null;
   phase: Phase;
@@ -158,7 +179,17 @@ export interface State {
   deleteAll(): void;
   updateSettings(patch: Partial<Settings>): void;
   setRoutes(routes: Route[], undoText?: string): void;
+  /** a finished ride (recorded or imported) uses one of the free rides */
+  countRide(): void;
+  setLicense(patch: Partial<License>): void;
+  openPaywall(reason: PaywallReason | null): void;
 }
+
+/** Store edition without the unlock. */
+export const isLocked = (s: Pick<State, 'edition' | 'license'>) => s.edition === 'store' && !s.license.unlocked;
+export const freeLeft = (s: Pick<State, 'license'>) => Math.max(0, FREE_RIDES - s.license.used);
+/** A new ride may start (or be imported). */
+export const canRide = (s: Pick<State, 'edition' | 'license'>) => !isLocked(s) || freeLeft(s) > 0;
 
 /**
  * Writes are debounced (at most one per second, the latest state wins), so saving never slows
@@ -217,6 +248,11 @@ export const useStore = create<State>()(
   persist(
     (set, get) => ({
       rides: [],
+      license: { used: 0, unlocked: false },
+      // native apps say which edition they are on start; until then lock rather than give away
+      edition: Capacitor.isNativePlatform() ? 'store' : 'dev',
+      price: null,
+      paywall: null,
       routes: [],
       activeId: null,
       phase: 'off',
@@ -229,6 +265,9 @@ export const useStore = create<State>()(
       hydrated: false,
 
       setTab: (tab) => set({ tab }),
+      countRide: () => set({ license: { ...get().license, used: get().license.used + 1 } }),
+      setLicense: (patch) => set({ license: { ...get().license, ...patch } }),
+      openPaywall: (paywall) => set({ paywall }),
       setPhase: (phase) => set({ phase }),
       setSession: (session) => set({ session }),
       setLive: (live) => set({ live: { ...get().live, ...live } }),
@@ -324,7 +363,7 @@ export const useStore = create<State>()(
       name: 'curve-tracker',
       version: 3,
       storage: createJSONStorage(() => prefsStorage),
-      partialize: (s) => ({ rides: s.rides, routes: s.routes, activeId: s.activeId, phase: s.phase, session: s.session, settings: s.settings }),
+      partialize: (s) => ({ rides: s.rides, license: s.license, routes: s.routes, activeId: s.activeId, phase: s.phase, session: s.session, settings: s.settings }),
       migrate: (persisted, version) => {
         const p = persisted as State;
         // v3: the watch copy showed as a second notification on every phone; now opt-in
@@ -333,7 +372,7 @@ export const useStore = create<State>()(
       },
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<State>;
-        return { ...current, ...p, routes: p.routes ?? [], settings: { ...DEFAULT_SETTINGS, ...p.settings } };
+        return { ...current, ...p, routes: p.routes ?? [], license: { ...current.license, ...p.license }, settings: { ...DEFAULT_SETTINGS, ...p.settings } };
       },
       onRehydrateStorage: () => () => useStore.setState({ hydrated: true }),
     },

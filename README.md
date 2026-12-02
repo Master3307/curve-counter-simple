@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Master3307/curve-counter-simple/releases/latest"><b>⤓ Download for Android (APK)</b></a> ·
+  <a href="#-install"><b>⤓ Install</b></a> ·
   <a href="#-iphone">iPhone</a> ·
   <a href="docs/curve-detection.md">How curves are counted</a>
 </p>
@@ -67,20 +67,30 @@ Nothing to calibrate – the app learns in the background how the phone is lying
 - **Undo** for everything destructive. **Swipe** between tabs. German first, English one tap away.
   Text size, light / dark / like phone, calm animated mountain scenery (can be switched off).
 - **Private**: no account, no ads, no tracking. Everything stays on the phone.
+- **Fair price**: the first 2 rides are free, then a one-time unlock (about 2 €). No subscription.
 
-<h2>⤓・Install</h2>
+<h2 id="-install">⤓・Install</h2>
 
-**Android:** download `CurveCounterSimple-vX.Y.Z.apk` from the
+| | Store edition | Dev edition |
+| --- | --- | --- |
+| **Get it** | Google Play · App Store | Android APK from [GitHub Releases](https://github.com/Master3307/curve-counter-simple/releases/latest) |
+| **Price** | 2 free rides, then a one-time unlock | free |
+| **Extras** | – | test rides (simulated GPS), for trying and debugging |
+
+**Android dev edition:** download `CurveCounterSimple-Dev-vX.Y.Z.apk` from the
 [latest release](https://github.com/Master3307/curve-counter-simple/releases/latest), open it and allow
-"install unknown apps" once. Updates install over it.
+"install unknown apps" once. It's called "Curve Counter Dev", installs next to the store app and
+updates over itself. The `.aab` file in the release is the store edition for Google Play and can't be
+installed directly.
 
 > Coming from the old **Simple Curve Counter** (v0.x)? That was a different app ID and key. Export your
 > rides there (My rides → Save all as GPX), install Curve Counter Simple, import them, then uninstall the old one.
 
 <h3 id="-iphone">iPhone</h3>
 
-The iPhone build is distributed through **TestFlight** (invite link from the author). Until the
-native iOS recorder exists, keep the app open while riding.
+On the **App Store** (store edition only – iOS can't install apps from GitHub). Testers get
+**TestFlight** invites from the author. Until the native iOS recorder exists, keep the app open while
+riding.
 
 <h2>🧭・How curves are counted (short)</h2>
 
@@ -114,10 +124,10 @@ Requirements: Node ≥ 22, pnpm, JDK 21 + Android SDK for the APK, macOS + Xcode
 pnpm install
 pnpm dev           # in the browser (Settings → "Play a test ride")
 pnpm test          # unit tests: detector, fusion, formats, routes, engine (app-kill rebuild) …
-pnpm apk           # signed release APK → dist-apk/CurveCounterSimple-vX.Y.Z.apk
+pnpm apk           # dev APK (GitHub) + store AAB (Google Play) → dist-apk/
 pnpm screenshots   # refresh docs/screenshots (headless Chromium)
 pnpm icons         # app icons + splash from assets/
-pnpm release minor # test, bump, tag, push → GitHub Actions builds APK + TestFlight
+pnpm release minor # test, bump, tag, push → GitHub Actions builds dev APK + store AAB + TestFlight
 ```
 
 ```
@@ -128,11 +138,14 @@ src/screens/   Ride · Rides (+ routes) · Settings · Help (+ about)
 src/ui/        Map (Leaflet) · Share · SetupCheck · Onboarding · Scenery · mapImage …
 src/guides/    phone-brand guides · app guides (send to / bring from)
 android/…/tracking/  RecorderService (GPS + gyro + gravity, energy modes, watch notification) ·
-               FixLog · SetupPlugin · InboxPlugin
+               FixLog · SetupPlugin · InboxPlugin · StorePlugin (Play Billing)
+ios/App/App/SceneDelegate.swift  StorePlugin (StoreKit 2)
+src/purchase.ts  edition (store / dev), the one-time unlock · docs/store/  publishing checklist
 ```
 
 Versioning: SemVer in `package.json`; Android `versionCode` / iOS build = `MAJOR*10000 + MINOR*100 + PATCH`.
-Releases: tag `vX.Y.Z` → `release.yml` (signed APK on GitHub Releases) and `testflight.yml`
+Editions: Android product flavors `store` (Google Play) and `dev` (GitHub, app ID suffix `.dev`).
+Releases: tag `vX.Y.Z` → `release.yml` (signed dev APK + store AAB on GitHub Releases) and `testflight.yml`
 (needs the App Store Connect secrets). Signing key: `android/curvecountersimple-release.jks` +
 `android/keystore.properties` (gitignored), uploaded with `scripts/upload-signing-secrets.sh`.
 
@@ -141,5 +154,12 @@ Releases: tag `vX.Y.Z` → `release.yml` (signed APK on GitHub Releases) and `te
 Made by **Korbinian** ([MrKoby07](https://openuserjs.org/users/MrKoby07) · GitHub
 [Master3307](https://github.com/Master3307)). Maps © [OpenStreetMap](https://www.openstreetmap.org/copyright)
 contributors, map view by [Leaflet](https://leafletjs.com). Font: Atkinson Hyperlegible Next.
+Thanks to **Mario Koppe** for the idea and the motivation.
+
+<h2>⚖️・License</h2>
+
+Source available under the [PolyForm Strict License 1.0.0](LICENSE): you may read the code and use it
+for personal, non-commercial purposes. You may **not** redistribute it, publish changed versions, or
+upload it (or the free dev edition) to any app store. [Privacy policy](PRIVACY.md).
 
 *Ride safely. Keep your eyes on the road – the app counts by itself.*

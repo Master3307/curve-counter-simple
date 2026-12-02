@@ -34,6 +34,22 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    buildFeatures {
+        buildConfig = true
+    }
+    // store = Google Play (paid after 2 free rides) · dev = GitHub Releases (free, test rides),
+    // own app ID so it installs next to the store version (Google re-signs store apps)
+    flavorDimensions = ["edition"]
+    productFlavors {
+        store {
+            dimension "edition"
+        }
+        dev {
+            dimension "edition"
+            applicationIdSuffix ".dev"
+            versionNameSuffix "-dev"
+        }
+    }
     signingConfigs {
         if (hasReleaseSigning) {
             release {
@@ -66,6 +82,8 @@ dependencies {
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation project(':capacitor-android')
+    // Google Play requires Billing Library 8+ for new apps and updates
+    implementation "com.android.billingclient:billing:8.0.0"
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"

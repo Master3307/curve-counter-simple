@@ -13,6 +13,7 @@ export const OPENUSERJS = 'https://openuserjs.org/users/MrKoby07';
 
 export function HelpScreen({ checks, onRecheck }: { checks: Checks; onRecheck: () => void }) {
   const t = useT();
+  const edition = useStore((x) => x.edition);
   const lang = useStore((st) => st.settings.lang);
   const detected = useBrand();
   const [picked, setPicked] = useState<Brand | null>(null);
@@ -129,6 +130,7 @@ export function HelpScreen({ checks, onRecheck }: { checks: Checks; onRecheck: (
             <b>{t.appName}</b>
             <span className="hint">
               {t.version} {__APP_VERSION__}
+              {edition === 'dev' && ' · Dev'}
             </span>
           </div>
         </div>
@@ -145,6 +147,8 @@ export function HelpScreen({ checks, onRecheck }: { checks: Checks; onRecheck: (
           <ExtLink href={REPO}>{t.sourceCode} ↗</ExtLink>
           <br />
           <ExtLink href={`${REPO}/issues`}>{t.reportBug} ↗</ExtLink>
+          <br />
+          <ExtLink href={`${REPO}/blob/master/PRIVACY.md`}>{t.privacyPolicy} ↗</ExtLink>
         </p>
         <p className="hint">{t.aiNote}</p>
         <p className="hint">{t.mapCredit}</p>

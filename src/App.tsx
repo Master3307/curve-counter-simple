@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
 import { App as CapApp } from '@capacitor/app';
+import { Capacitor } from '@capacitor/core';
+import { StatusBar, Style } from '@capacitor/status-bar';
 import { TABS, useStore, useT, type Tab } from './store';
 import { RideScreen } from './screens/RideScreen';
 import { RidesScreen } from './screens/RidesScreen';
@@ -13,6 +15,8 @@ import { IconHelp, IconList, IconRide, IconSettings } from './ui/icons';
 import { checkItems, detectBrand, EMPTY_CHECKS, problems, runChecks, tapFeedback, type Checks } from './native';
 import { initEngine } from './tracking/engine';
 import { watchInbox } from './tracking/fileIo';
+import { initPurchase, refresh } from './purchase';
+import { Paywall } from './ui/Paywall';
 import type { Brand } from './guides/guides';
 import { setupShot, shot } from './dev/screenshots';
 
@@ -105,12 +109,17 @@ export function App() {
     }
     void initEngine();
     watchInbox();
+    void initPurchase();
   }, [hydrated]);
 
   useEffect(() => {
-    const sub = CapApp.addListener('resume', recheck);
+    const sub = CapApp.addListener('resume', () => {
+      recheck();
+      void refresh(); // bought on another device, or a pending payment went through
+    });
     const back = CapApp.addListener('backButton', () => {
       if (closeDialog()) return;
+      if (useStore.getState().paywall) return useStore.getState().openPaywall(null);
       if (useStore.getState().summaryId) return useStore.getState().showSummary(null);
       if (useStore.getState().tab !== 'ride') useStore.getState().setTab('ride');
       else CapApp.minimizeApp();
@@ -130,6 +139,16 @@ export function App() {
   useEffect(() => {
     if (theme === 'system') delete document.documentElement.dataset.theme;
     else document.documentElement.dataset.theme = theme;
+    // the system's own status bar: dark icons on light screens, light icons on dark ones
+    if (!Capacitor.isNativePlatform()) return;
+    const media = matchMedia('(prefers-color-scheme: dark)');
+    const apply = () => {
+      const dark = theme === 'dark' || (theme === 'system' && media.matches);
+      StatusBar.setStyle({ style: dark ? Style.Dark : Style.Light }).catch(() => {});
+    };
+    apply();
+    media.addEventListener('change', apply);
+    return () => media.removeEventListener('change', apply);
   }, [theme]);
 
   const index = TABS.indexOf(tab);
@@ -190,6 +209,7 @@ export function App() {
         ))}
       </nav>
       <RideSummary />
+      <Paywall />
       <UndoBar />
       <DialogHost />
     </div>

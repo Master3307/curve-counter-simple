@@ -5,6 +5,7 @@ import { fmtDistance, fmtDuration } from './format';
 import { IconCurveLeft, IconCurveRight } from './icons';
 import { MapPreview } from './Map';
 import { ShareSheet } from './Share';
+import { ExportButton } from './components';
 import { tapFeedback } from '../native';
 
 export function RideSummary() {
@@ -42,9 +43,9 @@ export function RideSummary() {
           {t.ok}
         </button>
         {ride.hasTrack && (
-          <button className="btn btn-link" onClick={() => setShare(true)}>
+          <ExportButton className="btn btn-link" onClick={() => setShare(true)}>
             {t.share}
-          </button>
+          </ExportButton>
         )}
       </div>
       {share && <ShareSheet rides={[ride]} mode="share" onClose={() => setShare(false)} />}

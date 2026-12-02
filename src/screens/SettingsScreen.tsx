@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { useStore, useT, type Power } from '../store';
+import { FREE_RIDES, freeLeft, isLocked, useStore, useT, type Power } from '../store';
+import { restore } from '../purchase';
 import { setAutomatic, startDemo, stopRide } from '../tracking/engine';
-import { ask, Card, Segmented, Toggle } from '../ui/components';
+import { ask, Card, ExportButton, Segmented, Toggle } from '../ui/components';
 import { ShareSheet } from '../ui/Share';
 import { platform } from '../native';
 
@@ -9,6 +10,14 @@ export function SettingsScreen() {
   const t = useT();
   const s = useStore((st) => st.settings);
   const phase = useStore((st) => st.phase);
+  const edition = useStore((st) => st.edition);
+  const locked = useStore((st) => isLocked(st));
+  const left = useStore((st) => freeLeft(st));
+  const [restoreNote, setRestoreNote] = useState<string | null>(null);
+  const onRestore = async () => {
+    setRestoreNote(null);
+    setRestoreNote((await restore()) ? t.restoreDone : t.restoreNone);
+  };
   const rides = useStore((st) => st.rides);
   const update = useStore((st) => st.updateSettings);
   const [saveAll, setSaveAll] = useState(false);
@@ -124,15 +133,39 @@ export function SettingsScreen() {
         )}
       </Card>
 
+      {edition === 'store' && (
+        <>
+          <h2>{t.secPurchase}</h2>
+          <Card>
+            <p className="detail-line">{locked ? t.freeLeft(left, FREE_RIDES) : t.unlocked}</p>
+            {locked && (
+              <button className="btn btn-go wide" onClick={() => useStore.getState().openPaywall('info')}>
+                {t.unlock}
+              </button>
+            )}
+            <button className="btn btn-plain wide" onClick={onRestore}>
+              {t.restore}
+            </button>
+            {restoreNote && (
+              <p className="hint" role="status">
+                {restoreNote}
+              </p>
+            )}
+          </Card>
+        </>
+      )}
+
       <h2>{t.secData}</h2>
       <Card>
-        <button className="btn btn-plain wide" disabled={phase === 'riding'} onClick={startDemo}>
-          {t.demoRide}
-        </button>
-        {exportable.length > 0 && (
-          <button className="btn btn-plain wide" onClick={() => setSaveAll(true)}>
-            {t.exportAll}
+        {edition === 'dev' && (
+          <button className="btn btn-plain wide" disabled={phase === 'riding'} onClick={startDemo}>
+            {t.demoRide}
           </button>
+        )}
+        {exportable.length > 0 && (
+          <ExportButton className="btn btn-plain wide" onClick={() => setSaveAll(true)}>
+            {t.exportAll}
+          </ExportButton>
         )}
         <button className="btn btn-link danger" disabled={!rides.length} onClick={onDeleteAll}>
           {t.deleteAll}

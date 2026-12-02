@@ -15,7 +15,7 @@ import { MIME, parseAny, writeFormat, type Format } from '../logic/formats';
 import { CREATORS, fileHash, GpxError, overlaps, prepareImport, type ExportOptions } from '../logic/gpx';
 import { shapeOf } from '../logic/routes';
 import { STRINGS } from '../i18n/strings';
-import { rideName, useStore, type Ride } from '../store';
+import { canRide, isLocked, rideName, useStore, type Ride } from '../store';
 import { confirm } from '../ui/components';
 import { fmtDate, fmtDistance, fmtTime } from '../ui/format';
 import { renderMapImage } from '../ui/mapImage';
@@ -127,6 +127,11 @@ export interface ShareOptions extends ExportOptions {
 
 /** Returns false when there was nothing to share (no track). */
 export async function shareRides(rides: Ride[], o: ShareOptions): Promise<boolean> {
+  // the UI greys export out; this is the safety net for every other way in
+  if (isLocked(st())) {
+    st().openPaywall('export');
+    return true;
+  }
   const t = STRINGS[st().settings.lang];
   const files: OutFile[] = [];
   for (const r of rides) {
@@ -160,6 +165,10 @@ export async function importFiles(files: InFile[]): Promise<number> {
   const t = STRINGS[st().settings.lang];
   const added: string[] = [];
   for (const file of files) {
+    if (!canRide(st())) {
+      st().openPaywall('import');
+      break;
+    }
     let prep;
     try {
       prep = prepareImport(await parseAny(file.name, file.bytes));
@@ -202,6 +211,7 @@ export async function importFiles(files: InFile[]): Promise<number> {
       ride.hasTrack = false;
     }
     st().addRide(ride);
+    st().countRide();
     assignRoute(ride.id);
     added.push(ride.id);
   }

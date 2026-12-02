@@ -25,7 +25,7 @@ import { loadTrack, saveTrack, watchTrackDeletes } from './tracks';
 import { findRoute, shapeOf } from '../logic/routes';
 import { STRINGS } from '../i18n/strings';
 import { fmtDuration, fmtSpeed, speedUnit } from '../ui/format';
-import { flushStorage, useStore, type Ride, type Session } from '../store';
+import { canRide, flushStorage, useStore, type Ride, type Session } from '../store';
 import { defaultSource, demoSource, type FixSource, type Stop } from './source';
 
 /** Max fixes per read (keeps a 10-hour replay from blocking the UI in one go). */
@@ -122,6 +122,12 @@ function onFix(fix: Fix, seq: number) {
     return;
   }
   const ev = rideDetector.push(fix, speed);
+  if (ev?.type === 'start' && !canRide(st())) {
+    // free rides used up while auto mode was watching: stop and show the unlock instead
+    st().openPaywall('ride');
+    setTimeout(() => void stopRide(), 0);
+    return;
+  }
   if (ev?.type === 'start') {
     curves = new CurveDetector({ sensitivity: st().settings.sensitivity });
     stats = new RideStats();
@@ -151,6 +157,7 @@ async function closeRide(at: number, discard: boolean): Promise<void> {
     st().dropRide(r.id);
     return;
   }
+  if (source.kind !== 'demo') st().countRide();
   const fixes = track;
   const complete = base == null && fixes.length > 0;
   if (complete) st().updateRide(r.id, { ...analyzeTrack(fixes, st().settings.sensitivity), hasTrack: true, shape: shapeOf(fixes) });
@@ -298,7 +305,7 @@ async function endSession() {
 
 /** After a session ended: back to watching (auto on) or off. */
 async function idle() {
-  if (st().settings.auto && source.kind !== 'demo') {
+  if (st().settings.auto && source.kind !== 'demo' && canRide(st())) {
     if (!(await beginSession('auto'))) st().setPhase('off');
   } else {
     await endSession();
@@ -450,6 +457,10 @@ export async function checkReminders(now: number) {
 
 /** Big button: "Start ride" → armed (counting begins when actually moving). */
 export async function startRide() {
+  if (!canRide(st())) {
+    st().openPaywall('ride');
+    return;
+  }
   await beginSession('manual');
 }
 
@@ -467,6 +478,10 @@ export async function stopRide(discard = false) {
 }
 
 export async function setAutomatic(on: boolean) {
+  if (on && !canRide(st())) {
+    st().openPaywall('ride');
+    return;
+  }
   st().updateSettings({ auto: on });
   const phase = st().phase;
   if (phase === 'off' && on) await idle();
@@ -475,7 +490,8 @@ export async function setAutomatic(on: boolean) {
 
 /** Demo ride with simulated GPS (for trying the app at home). */
 export async function startDemo() {
-  if (st().phase === 'riding') return;
+  // test rides are a dev-edition tool (GitHub builds); the store edition has none
+  if (st().phase === 'riding' || st().edition !== 'dev') return;
   await endSession();
   source = demoSource(() => void stopRide());
   st().setLive({ demo: true });

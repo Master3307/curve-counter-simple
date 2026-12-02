@@ -1,9 +1,9 @@
-name: Release APK
+name: Release Android
 
 on:
   push:
     tags: ['v*.*.*']
-  workflow_dispatch: # manual run: builds the APK as a downloadable artifact only
+  workflow_dispatch: # manual run: builds the files as a downloadable artifact only
 
 permissions:
   contents: write
@@ -40,7 +40,7 @@ jobs:
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
           echo "SCT_KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
 
-      - name: Build release APK
+      - name: Build dev APK (GitHub) and store AAB (Google Play)
         env:
           SCT_KEYSTORE_PASSWORD: ${{ secrets.SCT_KEYSTORE_PASSWORD }}
           SCT_KEY_ALIAS: ${{ secrets.SCT_KEY_ALIAS }}
@@ -49,21 +49,25 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: apk
-          path: dist-apk/CurveCounterSimple-v*.apk
+          name: android
+          path: |
+            dist-apk/CurveCounterSimple-Dev-v*.apk
+            dist-apk/CurveCounterSimple-v*.aab
 
-      # Safety: only an APK signed with THE release key may be published (otherwise phones could
-      # never update it). Expected certificate: android/release-cert.sha256
+      # Safety: only files signed with THE release key may be published (otherwise phones could
+      # never update the dev APK, and Google Play would refuse the AAB's upload key).
+      # Expected certificate: android/release-cert.sha256
       - name: Check signing key
         id: cert
         run: |
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          GOT=$("$BT/apksigner" verify --print-certs dist-apk/CurveCounterSimple-v*.apk | grep 'SHA-256 digest' | head -1 | awk '{print $NF}')
           WANT=$(tr -d '[:space:]' < android/release-cert.sha256)
-          if [ "$GOT" = "$WANT" ]; then
+          APK=$("$BT/apksigner" verify --print-certs dist-apk/CurveCounterSimple-Dev-v*.apk | grep 'SHA-256 digest' | head -1 | awk '{print $NF}')
+          AAB=$(keytool -printcert -jarfile dist-apk/CurveCounterSimple-v*.aab | grep 'SHA256:' | head -1 | awk '{print $NF}' | tr -d ':' | tr 'A-F' 'a-f')
+          if [ "$APK" = "$WANT" ] && [ "$AAB" = "$WANT" ]; then
             echo "ok=true" >> "$GITHUB_OUTPUT"
           else
-            echo "::warning::APK is not signed with the release key (got $GOT). Run scripts/upload-signing-secrets.sh. Not publishing."
+            echo "::warning::Not signed with the release key (APK $APK, AAB $AAB). Run scripts/upload-signing-secrets.sh. Not publishing."
             echo "ok=false" >> "$GITHUB_OUTPUT"
           fi
 
@@ -72,8 +76,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          FILES="dist-apk/CurveCounterSimple-Dev-v*.apk dist-apk/CurveCounterSimple-v*.aab"
+          NOTES="**Dev APK** (\`CurveCounterSimple-Dev-…apk\`): free edition with test rides, installs next to the store app. **AAB**: the store edition, for the Google Play upload (can't be installed directly). iPhone/iPad: App Store / TestFlight."
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" dist-apk/CurveCounterSimple-v*.apk --clobber
+            gh release upload "$GITHUB_REF_NAME" $FILES --clobber
           else
-            gh release create "$GITHUB_REF_NAME" dist-apk/CurveCounterSimple-v*.apk --title "Curve Counter Simple $GITHUB_REF_NAME" --generate-notes
+            gh release create "$GITHUB_REF_NAME" $FILES --title "Curve Counter Simple $GITHUB_REF_NAME" --notes "$NOTES" --generate-notes
           fi

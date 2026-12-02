@@ -122,6 +122,60 @@ afterEach(() => {
   vi.clearAllTimers();
 });
 
+describe('free rides (store edition)', () => {
+  async function ride(e: Awaited<ReturnType<typeof boot>>, rec: ReturnType<typeof fakeRecorder>) {
+    await e.startRide();
+    for (const f of FIXES) rec.push(f);
+    await e.pump();
+    await e.stopRide();
+  }
+
+  it('counts finished rides and blocks the third with the unlock screen', async () => {
+    const rec = fakeRecorder();
+    const e = await boot(rec);
+    e.useStore.setState({ edition: 'store' });
+    await ride(e, rec);
+    await ride(e, rec);
+    expect(e.useStore.getState().license.used).toBe(2);
+    expect(e.useStore.getState().paywall).toBeNull();
+
+    await e.startRide();
+    expect(e.useStore.getState().phase).toBe('off');
+    expect(e.useStore.getState().session).toBeNull();
+    expect(e.useStore.getState().paywall).toBe('ride');
+
+    // deleting rides doesn't give free rides back
+    e.useStore.getState().deleteAll();
+    await e.startRide();
+    expect(e.useStore.getState().phase).toBe('off');
+  });
+
+  it('after buying, rides are unlimited; the dev edition never counts against anything', async () => {
+    const rec = fakeRecorder();
+    const e = await boot(rec);
+    e.useStore.setState({ edition: 'store', license: { used: 2, unlocked: true } });
+    await e.startRide();
+    expect(e.useStore.getState().phase).toBe('armed');
+    await e.stopRide();
+
+    e.useStore.setState({ edition: 'dev', license: { used: 9, unlocked: false } });
+    await e.startRide();
+    expect(e.useStore.getState().phase).toBe('armed');
+    await e.stopRide();
+  });
+
+  it('a discarded ride is not counted', async () => {
+    const rec = fakeRecorder();
+    const e = await boot(rec);
+    e.useStore.setState({ edition: 'store' });
+    await e.startRide();
+    for (const f of FIXES) rec.push(f);
+    await e.pump();
+    await e.stopRide(true);
+    expect(e.useStore.getState().license.used).toBe(0);
+  });
+});
+
 describe('engine', () => {
   async function uninterrupted() {
     const rec = fakeRecorder();

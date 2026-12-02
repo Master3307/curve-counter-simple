@@ -7,6 +7,7 @@ import com.getcapacitor.BridgeActivity;
 import com.korbi.simplecurvecounter.tracking.InboxPlugin;
 import com.korbi.simplecurvecounter.tracking.RecorderPlugin;
 import com.korbi.simplecurvecounter.tracking.SetupPlugin;
+import com.korbi.simplecurvecounter.tracking.StorePlugin;
 
 public class MainActivity extends BridgeActivity {
     @Override
@@ -14,6 +15,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(RecorderPlugin.class);
         registerPlugin(InboxPlugin.class);
         registerPlugin(SetupPlugin.class);
+        registerPlugin(StorePlugin.class);
         super.onCreate(savedInstanceState);
         // reopened from Recents or recreated: the old "open with" intent is replayed, don't import again
         boolean replay = savedInstanceState != null || (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0;

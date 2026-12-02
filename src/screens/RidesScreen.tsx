@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { rideName, useStore, useT, type Ride, type Route } from '../store';
-import { ask, Card, confirm, Segmented, Sheet } from '../ui/components';
+import { ask, Card, confirm, ExportButton, Segmented, Sheet } from '../ui/components';
 import { fmtDate, fmtDistance, fmtDuration, fmtSpeed, fmtTime, speedUnit } from '../ui/format';
 import { IconCurveLeft, IconCurveRight, IconTrash } from '../ui/icons';
 import { RideDetails } from '../ui/RideDetails';
@@ -103,9 +103,9 @@ export function RidesScreen() {
             <RideCard key={r.id} ride={r} />
           ))}
           {exportable.length > 1 && (
-            <button className="btn btn-link" onClick={() => setSaveAll(true)}>
+            <ExportButton className="btn btn-link" onClick={() => setSaveAll(true)}>
               {t.exportAll}
-            </button>
+            </ExportButton>
           )}
         </>
       )}
@@ -204,9 +204,9 @@ function RideCard({ ride: r }: { ride: Ride }) {
           {open ? t.hideDetails : t.details}
         </button>
         {r.hasTrack && !running && (
-          <button className="btn btn-go" onClick={() => setSheet('share')}>
+          <ExportButton className="btn btn-go" onClick={() => setSheet('share')}>
             {t.share}
-          </button>
+          </ExportButton>
         )}
       </div>
       {open && (
@@ -216,9 +216,9 @@ function RideCard({ ride: r }: { ride: Ride }) {
             !running && (
               <div className="detail-actions">
                 {r.hasTrack && (
-                  <button className="btn btn-plain wide" onClick={() => setSheet('save')}>
+                  <ExportButton className="btn btn-plain wide" onClick={() => setSheet('save')}>
                     {t.saveAsFile}
-                  </button>
+                  </ExportButton>
                 )}
                 <button className="btn btn-plain wide" onClick={() => setSheet('rename')}>
                   {t.rename}
