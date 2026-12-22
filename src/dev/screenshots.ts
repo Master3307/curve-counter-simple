@@ -56,6 +56,7 @@ export async function setupShot() {
   }
   const tabs: Record<string, Tab> = { ride: 'ride', riding: 'ride', rides: 'rides', details: 'rides', routes: 'rides', map: 'rides', share: 'rides', settings: 'settings', help: 'help' };
   s.setTab(tabs[shot] ?? 'ride');
+  if (shot === 'summary') s.showSummary('r1');
   if (shot === 'riding') {
     const r = rides[0];
     const live: Ride = { ...r, id: 'live', endedAt: null, startedAt: Date.now() - 47 * 60_000, left: 23, right: 26, distanceM: 38_400, curves: r.curves.slice(0, 49) };
@@ -64,12 +65,13 @@ export async function setupShot() {
   // open things by clicking them once the screen is drawn
   const click = (sel: string, nth = 0) => (document.querySelectorAll<HTMLElement>(sel)[nth] ?? null)?.click();
   setTimeout(() => {
-    if (shot === 'details' || shot === 'map') click('.panel:nth-child(2) .card-buttons .btn-plain', 0);
+    if (shot === 'details') click('.panel:nth-child(2) .card-buttons .btn-plain', 0);
+    if (shot === 'map') click('.panel:nth-child(2) .preview-btn');
     if (shot === 'routes') click('.panel:nth-child(2) .segmented button', 1);
     if (shot === 'share') click('.panel:nth-child(2) .card-buttons .btn-go', 0);
   }, 400);
   setTimeout(() => {
-    if (shot === 'map') click('.map-card .btn-plain');
+    if (shot === 'map') click('.map-steps .btn-go');
     if (shot === 'details') document.querySelector('.panel:nth-child(2) .details')?.scrollIntoView();
   }, 1200);
 }

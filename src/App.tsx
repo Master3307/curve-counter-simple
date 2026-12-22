@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
 import { App as CapApp } from '@capacitor/app';
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, SystemBars, SystemBarType } from '@capacitor/core';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import { TABS, useStore, useT, type Tab } from './store';
 import { RideScreen } from './screens/RideScreen';
@@ -12,11 +12,13 @@ import { RideSummary } from './ui/RideSummary';
 import { Onboarding } from './ui/Onboarding';
 import { Scenery } from './ui/Scenery';
 import { IconHelp, IconList, IconRide, IconSettings } from './ui/icons';
-import { checkItems, detectBrand, EMPTY_CHECKS, problems, runChecks, tapFeedback, type Checks } from './native';
+import { checkItems, detectBrand, EMPTY_CHECKS, problems, runChecks, setOrientation, tapFeedback, type Checks } from './native';
 import { initEngine } from './tracking/engine';
 import { watchInbox } from './tracking/fileIo';
+import { watchWidgets } from './widgets';
 import { initPurchase, refresh } from './purchase';
 import { Paywall } from './ui/Paywall';
+import { WidgetSheet } from './ui/WidgetSheet';
 import type { Brand } from './guides/guides';
 import { setupShot, shot } from './dev/screenshots';
 
@@ -87,7 +89,8 @@ export function App() {
   const hydrated = useStore((s) => s.hydrated);
   const tab = useStore((s) => s.tab);
   const setTab = useStore((s) => s.setTab);
-  const { textScale, lang, theme, scenery, onboarded } = useStore((s) => s.settings);
+  const widgetPage = useStore((s) => s.widgetPage);
+  const { textScale, lang, theme, orientation, scenery, onboarded } = useStore((s) => s.settings);
   const confirmed = useStore((s) => s.settings.confirmed);
   const [checks, setChecks] = useState<Checks>(EMPTY_CHECKS);
   const [brand, setBrand] = useState<Brand | null>(null);
@@ -107,7 +110,7 @@ export function App() {
       void setupShot();
       return;
     }
-    void initEngine();
+    void initEngine().then(watchWidgets);
     watchInbox();
     void initPurchase();
   }, [hydrated]);
@@ -133,6 +136,21 @@ export function App() {
   useEffect(() => {
     document.documentElement.style.fontSize = `${18 * textScale}px`;
   }, [textScale]);
+  useEffect(() => {
+    if (hydrated) setOrientation(orientation);
+  }, [hydrated, orientation]);
+  // phone held sideways: the system's back/home bar would sit next to the tabs, so hide it (a swipe from the edge shows it)
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    const sideways = window.matchMedia('(orientation: landscape) and (min-width: 560px) and (max-height: 500px)');
+    const apply = () => {
+      const bar = SystemBarType.NavigationBar;
+      (sideways.matches ? SystemBars.hide({ bar }) : SystemBars.show({ bar })).catch(() => {});
+    };
+    apply();
+    sideways.addEventListener('change', apply);
+    return () => sideways.removeEventListener('change', apply);
+  }, []);
   useEffect(() => {
     document.documentElement.lang = lang;
   }, [lang]);
@@ -209,6 +227,7 @@ export function App() {
         ))}
       </nav>
       <RideSummary />
+      {widgetPage != null && <WidgetSheet edit={widgetPage} onClose={() => useStore.getState().openWidgets(null)} />}
       <Paywall />
       <UndoBar />
       <DialogHost />

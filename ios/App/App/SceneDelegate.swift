@@ -28,6 +28,40 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 class AppViewController: CAPBridgeViewController {
     override open func capacitorDidLoad() {
         bridge?.registerPluginInstance(StorePlugin())
+        bridge?.registerPluginInstance(SetupPlugin())
+    }
+}
+
+/// "Screen rotation" setting: turn with the phone, or stay upright / sideways.
+@objc(SetupPlugin)
+public class SetupPlugin: CAPPlugin, CAPBridgedPlugin {
+    public let identifier = "SetupPlugin"
+    public let jsName = "Setup"
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "orient", returnType: CAPPluginReturnPromise),
+    ]
+
+    @objc func orient(_ call: CAPPluginCall) {
+        let mode = call.getString("mode") ?? "auto"
+        DispatchQueue.main.async { [weak self] in
+            guard let vc = self?.bridge?.viewController as? CAPBridgeViewController else { return call.resolve() }
+            let sideways: [UIInterfaceOrientation] = [.landscapeLeft, .landscapeRight]
+            let allowed: [UIInterfaceOrientation]
+            switch mode {
+            case "portrait": allowed = [.portrait]
+            case "landscape": allowed = sideways
+            default: allowed = [.portrait, .portraitUpsideDown] + sideways
+            }
+            vc.supportedOrientations = allowed.map { $0.rawValue }
+            if #available(iOS 16.0, *) {
+                vc.setNeedsUpdateOfSupportedInterfaceOrientations()
+                vc.view.window?.windowScene?.requestGeometryUpdate(.iOS(interfaceOrientations: vc.supportedInterfaceOrientations))
+            } else {
+                if mode != "auto" { UIDevice.current.setValue(allowed[0].rawValue, forKey: "orientation") }
+                UIViewController.attemptRotationToDeviceOrientation()
+            }
+            call.resolve()
+        }
     }
 }
 

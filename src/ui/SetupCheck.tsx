@@ -26,7 +26,6 @@ export function SetupCheck({ checks, onRecheck, compact = false }: { checks: Che
   const brand = useBrand();
   const confirmed = useStore((s) => s.settings.confirmed);
   const items = checkItems(brand);
-  if (!items.length) return <p className="hint">{t.checkBrowser}</p>;
   const act = async (i: CheckItem) => {
     tapFeedback(true);
     await runAction(i.action);

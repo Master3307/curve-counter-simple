@@ -7,4 +7,18 @@
     <string name="notification_channel">Fahrt</string>
     <string name="notification_channel_watch">Fahrt auf der Uhr</string>
     <string name="notification_recording">Fahrt wird aufgezeichnet</string>
+    <string name="w_start">Fahrt starten</string>
+    <string name="w_rides">Fahrten</string>
+    <string name="w_left">Links</string>
+    <string name="w_right">Rechts</string>
+    <string name="w_ride">Laufende Fahrt</string>
+    <string name="w_last">Letzte Fahrt</string>
+    <string name="w_all">Meine Kurven</string>
+    <string name="w_start_name">Start-Knopf</string>
+    <string name="w_open_app">App einmal öffnen</string>
+    <string name="w_start_about">Fahrt starten und beenden, und mit einem Tipp zu deinen Fahrten.</string>
+    <string name="w_ride_about">Kurven links und rechts, Zeit und Strecke der laufenden Fahrt.</string>
+    <string name="w_last_about">Kurven, Strecke und Weg deiner letzten Fahrt.</string>
+    <string name="w_all_about">Alle deine Kurven zusammen, mit Bergen.</string>
+    <string name="w_curves">Kurven</string>
 </resources>

@@ -1,7 +1,7 @@
 /**
- * The "Details" part of a ride (Rule 2: hidden by default): map, curve strength classes,
+ * The "Details" part of a ride (Rule 2: hidden by default): curve strength classes,
  * twistiness, strongest curve, braking, stops, tilt, extra data from imported files and the
- * list of all curves (tap one → shown on the map).
+ * list of all curves (tap one → shown on the big map).
  */
 import { useMemo, useState, type ReactNode } from 'react';
 import type { Curve } from '../logic/curves';
@@ -11,15 +11,14 @@ import { localeOf } from '../i18n/strings';
 import { fmtDuration, fmtHeight, fmtSpeed, fmtTime, speedUnit } from './format';
 import type { HeightTotals } from '../logic/height';
 import { IconCurveLeft, IconCurveRight } from './icons';
-import { MapSheet, RideMap } from './Map';
+import { MapSheet } from './Map';
 import { ExtLink } from './components';
 import { tapFeedback } from '../native';
 
 export function RideDetails({ ride, actions }: { ride: Ride; actions?: ReactNode }) {
   const t = useT();
   const { units, lang } = useStore((s) => s.settings);
-  const [full, setFull] = useState(false);
-  const [focus, setFocus] = useState<Curve | null>(null);
+  const [onMap, setOnMap] = useState<Curve | null>(null);
   const sum = useMemo(() => summarizeCurves(ride.curves, ride.distanceM), [ride.curves, ride.distanceM]);
   const max = Math.max(1, ...STRENGTHS.map((k) => sum.classes[k]));
   const num = (n: number, digits = 0) => n.toLocaleString(localeOf(lang), { maximumFractionDigits: digits, minimumFractionDigits: digits });
@@ -32,15 +31,7 @@ export function RideDetails({ ride, actions }: { ride: Ride; actions?: ReactNode
 
   return (
     <div className="details">
-      {(ride.hasTrack || ride.shape) && (
-        <div className="map-card">
-          <RideMap ride={ride} focus={focus} />
-          <button className="btn btn-plain wide" onClick={() => setFull(true)}>
-            ⤢ {t.mapBig}
-          </button>
-        </div>
-      )}
-      {full && <MapSheet ride={ride} onClose={() => setFull(false)} />}
+      {onMap && <MapSheet ride={ride} start={onMap} onClose={() => setOnMap(null)} />}
 
       {sum.per100km != null && <p className="detail-line">{t.per100km(num(sum.per100km))}</p>}
       {!route && sum.maxLeanDeg != null && sum.maxLatG != null && <p className="detail-line">{t.strongestCorner(num(sum.maxLeanDeg), num(sum.maxLatG, 2))}</p>}
@@ -99,9 +90,10 @@ export function RideDetails({ ride, actions }: { ride: Ride; actions?: ReactNode
             <li key={`${c.t}-${i}`}>
               <button
                 className={`curve-item ${c.dir === 'L' ? 'curve-l' : 'curve-r'}`}
+                disabled={!ride.hasTrack && !ride.shape}
                 onClick={() => {
                   tapFeedback();
-                  setFocus({ ...c });
+                  setOnMap(c);
                 }}
               >
                 <span className="curve-dir">

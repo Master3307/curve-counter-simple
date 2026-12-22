@@ -5,6 +5,7 @@ import android.app.Activity;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
@@ -14,10 +15,13 @@ import android.hardware.Sensor;
 import android.hardware.SensorManager;
 import android.location.LocationManager;
 import android.provider.Settings;
+import android.view.Window;
 
 import androidx.core.app.ActivityCompat;
 import androidx.core.app.NotificationManagerCompat;
 import androidx.core.content.ContextCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -65,6 +69,22 @@ public class SetupPlugin extends Plugin {
         SensorManager sm = (SensorManager) c.getSystemService(Context.SENSOR_SERVICE);
         r.put("gyro", sm != null && sm.getDefaultSensor(Sensor.TYPE_GYROSCOPE) != null);
         call.resolve(r);
+    }
+
+    /** "Screen rotation" setting. auto = all four directions, respecting the phone's own rotation lock. */
+    @PluginMethod
+    public void orient(PluginCall call) {
+        String mode = call.getString("mode", "auto");
+        int o = "portrait".equals(mode) ? ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                : "landscape".equals(mode) ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                : ActivityInfo.SCREEN_ORIENTATION_FULL_USER;
+        getActivity().runOnUiThread(() -> {
+            getActivity().setRequestedOrientation(o);
+            // a bar hidden in landscape (App.tsx) shows briefly after a swipe and hides again by itself
+            Window w = getActivity().getWindow();
+            WindowCompat.getInsetsController(w, w.getDecorView()).setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            call.resolve();
+        });
     }
 
     @PluginMethod

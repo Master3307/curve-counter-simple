@@ -4,7 +4,7 @@ import { ask, Card, confirm, ExportButton, Segmented, Sheet } from '../ui/compon
 import { fmtDate, fmtDistance, fmtDuration, fmtSpeed, fmtTime, speedUnit } from '../ui/format';
 import { IconCurveLeft, IconCurveRight, IconTrash } from '../ui/icons';
 import { RideDetails } from '../ui/RideDetails';
-import { MapPreview, MapSheet, type MapLine } from '../ui/Map';
+import { MapPicture, MapPreview, type MapLine } from '../ui/Map';
 import { ShareSheet } from '../ui/Share';
 import { importPicked } from '../tracking/fileIo';
 import { IMPORT_ACCEPT } from '../logic/formats';
@@ -46,7 +46,7 @@ export function RidesScreen() {
   const exportable = rides.filter((r) => r.hasTrack && r.endedAt != null);
 
   return (
-    <div className="screen">
+    <div className="screen rides-screen">
       <h1>{t.tabRides}</h1>
       <Segmented
         label={t.show}
@@ -57,24 +57,6 @@ export function RidesScreen() {
         ]}
         onChange={setView}
       />
-
-      <button className={`btn btn-plain wide ${busy ? 'busy' : ''}`} disabled={busy} onClick={() => fileInput.current?.click()}>
-        ⤓ {busy ? t.working : t.importRide}
-      </button>
-      <input
-        ref={fileInput}
-        className="hidden-input"
-        aria-hidden="true"
-        tabIndex={-1}
-        type="file"
-        accept={IMPORT_ACCEPT}
-        multiple
-        onChange={(e) => {
-          void onImport(e.target.files);
-          e.target.value = '';
-        }}
-      />
-      <p className="hint center">{t.importFormats}</p>
 
       {view === 'rides' && (
         <>
@@ -102,16 +84,37 @@ export function RidesScreen() {
           {rides.map((r) => (
             <RideCard key={r.id} ride={r} />
           ))}
-          {exportable.length > 1 && (
-            <ExportButton className="btn btn-link" onClick={() => setSaveAll(true)}>
-              {t.exportAll}
-            </ExportButton>
-          )}
         </>
       )}
 
       {view === 'routes' && <RoutesView />}
-      {saveAll && <ShareSheet rides={exportable} mode="save" onClose={() => setSaveAll(false)} />}
+
+      {/* last on purpose: rarely needed, the rides come first */}
+      <div className="ride-files">
+        <button className={`btn btn-plain wide ${busy ? 'busy' : ''}`} disabled={busy} onClick={() => fileInput.current?.click()}>
+          ⤓ {busy ? t.working : t.importRide}
+        </button>
+        <input
+          ref={fileInput}
+          className="hidden-input"
+          aria-hidden="true"
+          tabIndex={-1}
+          type="file"
+          accept={IMPORT_ACCEPT}
+          multiple
+          onChange={(e) => {
+            void onImport(e.target.files);
+            e.target.value = '';
+          }}
+        />
+        <p className="hint center">{t.importFormats}</p>
+        {exportable.length > 1 && (
+          <ExportButton className="btn btn-plain wide" onClick={() => setSaveAll(true)}>
+            {t.exportAll}
+          </ExportButton>
+        )}
+      </div>
+      {saveAll && <ShareSheet rides={exportable} onClose={() => setSaveAll(false)} />}
     </div>
   );
 }
@@ -121,7 +124,7 @@ function RideCard({ ride: r }: { ride: Ride }) {
   const activeId = useStore((s) => s.activeId);
   const { units, lang } = useStore((s) => s.settings);
   const [open, setOpen] = useState(false);
-  const [sheet, setSheet] = useState<'share' | 'save' | 'merge' | 'rename' | null>(null);
+  const [sheet, setSheet] = useState<'share' | 'merge' | 'rename' | null>(null);
   const running = r.id === activeId;
   const name = rideName(r);
 
@@ -152,11 +155,7 @@ function RideCard({ ride: r }: { ride: Ride }) {
           </button>
         )}
       </div>
-      {r.shape && !open && (
-        <button className="preview-btn" aria-label={t.details} onClick={() => setOpen(true)}>
-          <MapPreview shape={r.shape} curves={r.curves} />
-        </button>
-      )}
+      {r.shape && <MapPicture ride={r} />}
       <div className="lr-row">
         <span className="lr lr-left">
           <IconCurveLeft /> {r.left}
@@ -215,11 +214,6 @@ function RideCard({ ride: r }: { ride: Ride }) {
           actions={
             !running && (
               <div className="detail-actions">
-                {r.hasTrack && (
-                  <ExportButton className="btn btn-plain wide" onClick={() => setSheet('save')}>
-                    {t.saveAsFile}
-                  </ExportButton>
-                )}
                 <button className="btn btn-plain wide" onClick={() => setSheet('rename')}>
                   {t.rename}
                 </button>
@@ -233,7 +227,7 @@ function RideCard({ ride: r }: { ride: Ride }) {
           }
         />
       )}
-      {(sheet === 'share' || sheet === 'save') && <ShareSheet rides={[r]} mode={sheet} onClose={() => setSheet(null)} />}
+      {sheet === 'share' && <ShareSheet rides={[r]} onClose={() => setSheet(null)} />}
       {sheet === 'merge' && <MergeSheet rideIds={[r.id]} onClose={() => setSheet(null)} />}
       {sheet === 'rename' && (
         <RenameSheet
@@ -390,9 +384,7 @@ function RouteCard({ route }: { route: Route }) {
           </div>
         </div>
       </div>
-      <button className="preview-btn" aria-label={t.mapBig} onClick={() => setSheet('map')}>
-        <MapPreview lines={lines} />
-      </button>
+      <MapPicture lines={lines} title={route.name} />
       {best && (
         <p className="detail-line">
           {t.mostCurves}: {best.left + best.right} · {fmtDate(best.startedAt, lang)}
@@ -431,7 +423,6 @@ function RouteCard({ route }: { route: Route }) {
       <button className="btn btn-link danger" onClick={dissolve}>
         {t.dissolve}
       </button>
-      {sheet === 'map' && <MapSheet lines={lines} title={route.name} onClose={() => setSheet(null)} />}
       {sheet === 'merge' && <MergeSheet rideIds={route.rideIds} fromRoute={route} onClose={() => setSheet(null)} />}
       {sheet === 'rename' && (
         <RenameSheet

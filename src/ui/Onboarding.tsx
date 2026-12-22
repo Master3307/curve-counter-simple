@@ -11,6 +11,7 @@ import { runAction, platform, isNative, tapFeedback, runChecks, type Checks, typ
 import { useStore, useT } from '../store';
 import { AppIcon, IconBattery, IconCheck, IconCurveRight, IconPin } from './icons';
 import type { Action } from '../guides/guides';
+import { Segmented } from './components';
 
 type Page = 'welcome' | 'location' | 'battery' | 'notifications' | 'ready';
 
@@ -88,12 +89,16 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
         )}
 
         {page === 'welcome' && (
-          <div className="segmented ob-lang" role="radiogroup" aria-label={t.language}>
-            {(['de', 'en'] as const).map((l) => (
-              <button key={l} role="radio" aria-checked={lang === l} className={lang === l ? 'on' : ''} onClick={() => useStore.getState().updateSettings({ lang: l })}>
-                {l === 'de' ? 'Deutsch' : 'English'}
-              </button>
-            ))}
+          <div className="ob-lang">
+            <Segmented
+              label={t.language}
+              value={lang}
+              options={[
+                { value: 'de', label: 'Deutsch' },
+                { value: 'en', label: 'English' },
+              ]}
+              onChange={(l) => useStore.getState().updateSettings({ lang: l })}
+            />
           </div>
         )}
         <div className="spacer" />

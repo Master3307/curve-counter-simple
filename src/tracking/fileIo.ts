@@ -1,7 +1,8 @@
 /**
  * Files in and out of the app (plan 1.12 A/B).
- * - Export / share: GPX (recommended), KML, KMZ, CSV, GeoJSON → system share sheet, optionally
- *   with a rendered map picture. Expert options leave out curves, times, sensors or height.
+ * - Share: a rendered map picture (for people) or the ride as GPX (recommended), KML, KMZ, CSV,
+ *   GeoJSON (for apps) → system share sheet. Expert options leave out curves, times, sensors, height.
+ * - Save: the same files straight into the phone's Documents folder (Android) or as a download.
  * - Import: picked files or files opened with / shared to the app, any of those formats →
  *   same full analysis as a recorded ride, plain-word questions for planned routes and
  *   duplicates. The whole import can be undone.
@@ -64,90 +65,125 @@ async function fileFor(r: Ride, format: Format, opts: ExportOptions): Promise<Ou
   return { name: `${baseName(r)}.${format}`, mime: MIME[format], data };
 }
 
-async function mapPicture(r: Ride): Promise<OutFile | null> {
+/** The ride as a square picture (PNG data URL), null when there is nothing to draw. */
+export async function mapPicture(r: Ride): Promise<string | null> {
   const t = STRINGS[st().settings.lang];
   const { units, lang } = st().settings;
   const fixes = (r.hasTrack ? await loadTrack(r.id) : null) ?? (r.shape ?? []).map(([lat, lon]) => ({ lat, lon }));
   if (!fixes.length) return null;
-  const url = await renderMapImage({
+  return renderMapImage({
     title: rideName(r) ?? fmtDate(r.startedAt, lang),
-    subtitle: `${fmtDate(r.startedAt, lang)} · ${fmtDistance(r.distanceM, units, lang)}`,
+    subtitle: `${rideName(r) ? `${fmtDate(r.startedAt, lang)} · ` : ''}${fmtDistance(r.distanceM, units, lang)}`,
     left: r.left,
     right: r.right,
     fixes,
     curves: r.curves,
-    labels: { left: t.left, right: t.right, brand: t.appName },
+    labels: { left: t.left, curves: t.curves, right: t.right, brand: t.appName },
   });
-  if (!url) return null;
-  return { name: `${baseName(r)}.png`, mime: 'image/png', data: fromBase64(url.split(',')[1]) };
 }
 
-/** Hands files to the system: share sheet on phones, downloads in the browser. */
-async function handOver(files: OutFile[], title: string, text?: string): Promise<void> {
+const toFile = (f: OutFile) => new File([f.data as BlobPart], f.name, { type: f.mime });
+const base64Of = (f: OutFile) => toBase64(typeof f.data === 'string' ? new TextEncoder().encode(f.data) : f.data);
+
+function download(files: OutFile[]) {
+  for (const f of files) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(toFile(f));
+    a.download = f.name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+  }
+}
+
+/** Hands files to the system: share sheet on phones, downloads in the browser. False = cancelled. */
+async function handOver(files: OutFile[], title: string, text?: string): Promise<boolean> {
   if (!Capacitor.isNativePlatform()) {
-    const blobs = files.map((f) => new File([f.data as BlobPart], f.name, { type: f.mime }));
+    const blobs = files.map(toFile);
     if (navigator.canShare?.({ files: blobs })) {
       try {
         await navigator.share({ files: blobs, title, text });
-        return;
+        return true;
       } catch (e) {
-        if ((e as Error).name === 'AbortError') return;
+        if ((e as Error).name === 'AbortError') return false;
       }
     }
-    for (const b of blobs) {
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(b);
-      a.download = b.name;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
-    }
-    return;
+    download(files);
+    return true;
   }
   const uris: string[] = [];
   for (const f of files) {
-    const data = typeof f.data === 'string' ? toBase64(new TextEncoder().encode(f.data)) : toBase64(f.data);
-    const res = await Filesystem.writeFile({ path: `export/${f.name}`, data, directory: Directory.Cache, recursive: true });
+    const res = await Filesystem.writeFile({ path: `export/${f.name}`, data: base64Of(f), directory: Directory.Cache, recursive: true });
     uris.push(res.uri);
   }
   try {
     await Share.share({ files: uris, title, text, dialogTitle: title });
+    return true;
   } catch (e) {
     // closing the share sheet without picking anything is not an error
-    if (!/cancel/i.test(String(e))) throw e;
+    if (/cancel/i.test(String(e))) return false;
+    throw e;
   }
 }
 
-export interface ShareOptions extends ExportOptions {
+export interface FileOptions extends ExportOptions {
   format: Format;
-  /** attach a rendered map picture */
-  image?: boolean;
-  /** a short text with the numbers ("I rode 143 curves …") */
-  message?: boolean;
 }
+/** done = shared or saved, cancelled = the user closed the share sheet, noTrack = nothing to export */
+export type ExportResult = 'done' | 'saved' | 'cancelled' | 'noTrack';
 
-/** Returns false when there was nothing to share (no track). */
-export async function shareRides(rides: Ride[], o: ShareOptions): Promise<boolean> {
-  // the UI greys export out; this is the safety net for every other way in
-  if (isLocked(st())) {
-    st().openPaywall('export');
-    return true;
-  }
-  const t = STRINGS[st().settings.lang];
+/** The UI greys export out; this is the safety net for every other way in. */
+function paywalled() {
+  if (!isLocked(st())) return false;
+  st().openPaywall('export');
+  return true;
+}
+const titleOf = (rides: Ride[]) => (rides.length === 1 && rideName(rides[0])) || STRINGS[st().settings.lang].appName;
+
+async function filesFor(rides: Ride[], o: FileOptions): Promise<OutFile[]> {
   const files: OutFile[] = [];
   for (const r of rides) {
-    if (o.image && rides.length === 1) {
-      const img = await mapPicture(r).catch(() => null);
-      if (img) files.push(img);
-    }
     const f = await fileFor(r, o.format, o);
     if (f) files.push(f);
   }
-  if (!files.length) return false;
-  const one = rides.length === 1 ? rides[0] : null;
+  return files;
+}
+
+/** Shares the picture made by mapPicture, with a short text ("143 curves …") if wanted. */
+export async function sharePicture(r: Ride, url: string, message: boolean): Promise<ExportResult> {
+  if (paywalled()) return 'cancelled';
   const { units, lang } = st().settings;
-  const text = o.message && one ? t.shareText(one.left + one.right, one.left, one.right, fmtDistance(one.distanceM, units, lang)) : undefined;
-  await handOver(files, one ? (rideName(one) ?? t.appName) : t.appName, text);
-  return true;
+  const text = message ? STRINGS[lang].shareText(r.left + r.right, r.left, r.right, fmtDistance(r.distanceM, units, lang)) : undefined;
+  const file = { name: `${baseName(r)}.png`, mime: 'image/png', data: fromBase64(url.split(',')[1]) };
+  return (await handOver([file], titleOf([r]), text)) ? 'done' : 'cancelled';
+}
+
+export async function shareRides(rides: Ride[], o: FileOptions): Promise<ExportResult> {
+  if (paywalled()) return 'cancelled';
+  const files = await filesFor(rides, o);
+  if (!files.length) return 'noTrack';
+  return (await handOver(files, titleOf(rides))) ? 'done' : 'cancelled';
+}
+
+/** iPhone: apps can't write into "Files" themselves, its share sheet has "Save to Files". */
+export const canSave = Capacitor.getPlatform() !== 'ios';
+
+export async function saveRides(rides: Ride[], o: FileOptions): Promise<ExportResult> {
+  if (paywalled()) return 'cancelled';
+  const files = await filesFor(rides, o);
+  if (!files.length) return 'noTrack';
+  if (!Capacitor.isNativePlatform()) {
+    download(files);
+    return 'saved';
+  }
+  try {
+    for (const f of files)
+      await Filesystem.writeFile({ path: `Curve Counter Simple/${f.name}`, data: base64Of(f), directory: Directory.Documents, recursive: true });
+    return 'saved';
+  } catch (e) {
+    // Android 10 and older don't allow it without a storage permission: share sheet instead
+    console.warn(e);
+    return (await handOver(files, titleOf(rides))) ? 'done' : 'cancelled';
+  }
 }
 
 // ---------------------------------------------------------------------------------------------

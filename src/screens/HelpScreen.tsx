@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useStore, useT } from '../store';
 import { GUIDES, guideFor, type Action, type Brand } from '../guides/guides';
 import { APP_GUIDES } from '../guides/apps';
-import { runAction, type Checks } from '../native';
+import { isNative, runAction, type Checks } from '../native';
 import { Card, ExtLink } from '../ui/components';
 import { SetupCheck, useBrand } from '../ui/SetupCheck';
 import { AppIcon } from '../ui/icons';
@@ -29,61 +29,69 @@ export function HelpScreen({ checks, onRecheck }: { checks: Checks; onRecheck: (
     <div className="screen">
       <h1>{t.tabHelp}</h1>
 
-      <h2>{t.checkTitle}</h2>
-      <p className="hint">{t.checkHint}</p>
-      <Card>
-        <SetupCheck checks={checks} onRecheck={onRecheck} />
-        <button className="btn btn-link" onClick={onRecheck}>
-          ↻ {t.checkAgain}
-        </button>
-      </Card>
+      {isNative ? (
+        <>
+          <h2>{t.checkTitle}</h2>
+          <p className="hint">{t.checkHint}</p>
+          <Card>
+            <SetupCheck checks={checks} onRecheck={onRecheck} />
+            <button className="btn btn-link" onClick={onRecheck}>
+              ↻ {t.checkAgain}
+            </button>
+          </Card>
 
-      <h2>{t.guideFor(guide.name)}</h2>
-      <Card>
-        <ol className="steps">
-          {guide.steps.map((step, i) => {
-            const done = step.check != null && checks[step.check] === 'ok';
-            return (
-              <li key={i} className={done ? 'step-done' : ''}>
-                <span className="step-num" aria-label={`${t.step} ${i + 1}${done ? ` – ${t.done}` : ''}`}>
-                  {done ? '✓' : i + 1}
-                </span>
-                <div>
-                  <p>{step.text[lang]}</p>
-                  {done ? (
-                    <span className="hint">{t.done}</span>
-                  ) : (
-                    step.action && (
-                      <button className="btn btn-small btn-go" onClick={() => act(step.action!)}>
-                        {t.openIt}
-                      </button>
-                    )
-                  )}
-                </div>
-              </li>
-            );
-          })}
-        </ol>
-        <button className="btn btn-link" onClick={() => setPicking(!picking)}>
-          {t.otherPhone}
-        </button>
-        {picking && (
-          <div className="brand-grid" aria-label={t.pickPhone}>
-            {GUIDES.map((g) => (
-              <button
-                key={g.brand}
-                className={g.brand === guide.brand ? 'on' : ''}
-                onClick={() => {
-                  setPicked(g.brand);
-                  setPicking(false);
-                }}
-              >
-                {g.name}
-              </button>
-            ))}
-          </div>
-        )}
-      </Card>
+          <h2>{t.guideFor(guide.name)}</h2>
+          <Card>
+            <ol className="steps">
+              {guide.steps.map((step, i) => {
+                const done = step.check != null && checks[step.check] === 'ok';
+                return (
+                  <li key={i} className={done ? 'step-done' : ''}>
+                    <span className="step-num" aria-label={`${t.step} ${i + 1}${done ? ` – ${t.done}` : ''}`}>
+                      {done ? '✓' : i + 1}
+                    </span>
+                    <div>
+                      <p>{step.text[lang]}</p>
+                      {done ? (
+                        <span className="hint">{t.done}</span>
+                      ) : (
+                        step.action && (
+                          <button className="btn btn-small btn-go" onClick={() => act(step.action!)}>
+                            {t.openIt}
+                          </button>
+                        )
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+            <button className="btn btn-link" onClick={() => setPicking(!picking)}>
+              {t.otherPhone}
+            </button>
+            {picking && (
+              <div className="brand-grid" aria-label={t.pickPhone}>
+                {GUIDES.map((g) => (
+                  <button
+                    key={g.brand}
+                    className={g.brand === guide.brand ? 'on' : ''}
+                    onClick={() => {
+                      setPicked(g.brand);
+                      setPicking(false);
+                    }}
+                  >
+                    {g.name}
+                  </button>
+                ))}
+              </div>
+            )}
+          </Card>
+        </>
+      ) : (
+        <Card>
+          <p className="hint">{t.checkBrowser}</p>
+        </Card>
+      )}
 
       <h2>{t.faqTitle}</h2>
       <Card className="faq">

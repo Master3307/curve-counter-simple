@@ -4,4 +4,18 @@
     <string name="notification_channel">Ride</string>
     <string name="notification_channel_watch">Ride on your watch</string>
     <string name="notification_recording">Ride is being recorded</string>
+    <string name="w_start">Start ride</string>
+    <string name="w_rides">Rides</string>
+    <string name="w_left">Left</string>
+    <string name="w_right">Right</string>
+    <string name="w_ride">Current ride</string>
+    <string name="w_last">Last ride</string>
+    <string name="w_all">My curves</string>
+    <string name="w_start_name">Start button</string>
+    <string name="w_open_app">Open the app once</string>
+    <string name="w_start_about">Start and stop a ride, and get to your rides in one tap.</string>
+    <string name="w_ride_about">Curves left and right, time and distance of the current ride.</string>
+    <string name="w_last_about">Curves, distance and road of your last ride.</string>
+    <string name="w_all_about">All your curves together, with mountains.</string>
+    <string name="w_curves">Curves</string>
 </resources>

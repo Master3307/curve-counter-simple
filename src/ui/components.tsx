@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { tapFeedback } from '../native';
 import { isLocked, useStore, useT } from '../store';
@@ -165,10 +165,35 @@ export function Segmented<T extends string | number>({
   label: string;
   hint?: string;
 }) {
+  // about the width all choices need side by side (letters + paddings), see .segmented in styles.css
+  const need = `${options.reduce((n, o) => n + o.label.length * 0.56 + 2, 0)}rem`;
+  const group = useRef<HTMLDivElement>(null);
+  const pill = useRef<HTMLSpanElement>(null);
+  // the pill lies behind the chosen button: slides there after a tap, jumps when only the layout changed
+  useLayoutEffect(() => {
+    const place = (jump: boolean) => {
+      const on = group.current?.querySelector<HTMLElement>('.on');
+      const p = pill.current;
+      if (!on || !p) return;
+      const to = [`translate(${on.offsetLeft}px, ${on.offsetTop}px)`, `${on.offsetWidth}px`, `${on.offsetHeight}px`];
+      if (jump && to[0] === p.style.transform && to[1] === p.style.width && to[2] === p.style.height) return; // let it slide
+      if (jump) p.style.transition = 'none';
+      [p.style.transform, p.style.width, p.style.height] = to;
+      if (jump) {
+        void p.offsetWidth;
+        p.style.transition = '';
+      }
+    };
+    place(false);
+    const ro = new ResizeObserver(() => place(true));
+    group.current!.querySelectorAll('button').forEach((b) => ro.observe(b));
+    return () => ro.disconnect();
+  }, [value]);
   return (
     <div className="field">
       <div className="field-label">{label}</div>
-      <div className="segmented" role="radiogroup" aria-label={label}>
+      <div className="segmented" role="radiogroup" aria-label={label} ref={group} style={{ '--need': need } as CSSProperties}>
+        <span className="seg-pill" ref={pill} />
         {options.map((o) => (
           <button
             key={String(o.value)}

@@ -1,16 +1,15 @@
 /**
- * Share / save sheet. The same format picker everywhere (share one ride, save all rides, send to
- * an app), so it looks familiar every time. GPX is picked and marked "recommended"; every other
- * format says in one line why you'd want it. Expert options (no picture, no curves, no times …)
- * are folded away.
+ * Share sheet. One ride: first the picture (for friends), then the file (for apps, or to keep).
+ * Several rides: only the files. GPX is preset; other formats, expert options and the guides for
+ * other apps are folded away.
  */
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { APP_GUIDES, type AppGuide } from '../guides/apps';
 import { FORMATS, type Format } from '../logic/formats';
-import { shareRides } from '../tracking/fileIo';
+import { canSave, mapPicture, saveRides, sharePicture, shareRides, type ExportResult } from '../tracking/fileIo';
 import { useStore, useT, type Ride } from '../store';
-import { ExtLink, Sheet, Toggle } from './components';
-import { tapFeedback } from '../native';
+import { Card, ExtLink, Sheet, Toggle } from './components';
+import { isNative, tapFeedback } from '../native';
 
 export function FormatPicker({ value, onChange, only }: { value: Format; onChange: (f: Format) => void; only?: Format[] }) {
   const t = useT();
@@ -39,100 +38,128 @@ export function FormatPicker({ value, onChange, only }: { value: Format; onChang
   );
 }
 
-export function ShareSheet({ rides, mode, onClose }: { rides: Ride[]; mode: 'share' | 'save'; onClose: () => void }) {
+export function ShareSheet({ rides, onClose }: { rides: Ride[]; onClose: () => void }) {
   const t = useT();
+  const one = rides.length === 1 ? rides[0] : null;
   const [format, setFormat] = useState<Format>('gpx');
-  const [image, setImage] = useState(mode === 'share' && rides.length === 1);
-  const [message, setMessage] = useState(mode === 'share');
+  const [message, setMessage] = useState(true);
   const [curves, setCurves] = useState(true);
   const [times, setTimes] = useState(true);
   const [sensors, setSensors] = useState(true);
   const [height, setHeight] = useState(true);
-  const [expert, setExpert] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [note, setNote] = useState<string | null>(null);
+  const [note, setNote] = useState<{ text: string; bad?: boolean } | null>(null);
   const [app, setApp] = useState<AppGuide | null>(null);
+  /** undefined = still being drawn, null = can't be drawn */
+  const [picture, setPicture] = useState<string | null>();
 
-  const go = async (fmt = format) => {
+  // drawn once per opening, so the user sees exactly what is sent
+  const [pictureOf] = useState(one);
+  useEffect(() => {
+    if (!pictureOf) return;
+    let alive = true;
+    mapPicture(pictureOf)
+      .catch(() => null)
+      .then((p) => alive && setPicture(p));
+    return () => {
+      alive = false;
+    };
+  }, [pictureOf]);
+
+  const run = async (job: () => Promise<ExportResult>) => {
     tapFeedback(true);
     setBusy(true);
     setNote(null);
     try {
-      const ok = await shareRides(rides, { format: fmt, image: image && rides.length === 1, message, curves, times, sensors, height });
-      if (!ok) setNote(t.noTrack);
+      const res = await job();
+      if (res === 'done') onClose();
+      else if (res === 'saved') setNote({ text: isNative ? t.savedPhone : t.savedDownload });
+      else if (res === 'noTrack') setNote({ text: t.noTrack, bad: true });
     } catch (e) {
       console.error(e);
-      setNote(t.exportFailed);
+      setNote({ text: t.exportFailed, bad: true });
     } finally {
       setBusy(false);
     }
   };
 
-  if (app) {
-    return (
-      <AppGuideSheet
-        app={app}
-        busy={busy}
-        onBack={() => setApp(null)}
-        onClose={onClose}
-        onShare={(f) => {
-          setFormat(f);
-          void go(f);
-        }}
-      />
-    );
-  }
+  const fileButtons = (f: Format) => (
+    <>
+      <div className="share-buttons">
+        <button className="btn btn-plain" disabled={busy} onClick={() => run(() => shareRides(rides, { format: f, curves, times, sensors, height }))}>
+          {t.shareFile}
+        </button>
+        {canSave && (
+          <button className="btn btn-plain" disabled={busy} onClick={() => run(() => saveRides(rides, { format: f, curves, times, sensors, height }))}>
+            {t.saveNow}
+          </button>
+        )}
+      </div>
+      <p className={`share-note ${note?.bad ? 'warn-text' : ''}`} role="status" ref={(el) => void (note && el?.scrollIntoView({ block: 'nearest' }))}>
+        {note?.text}
+      </p>
+    </>
+  );
 
-  const one = rides.length === 1;
+  if (app) return <AppGuideSheet app={app} onBack={() => setApp(null)} onClose={onClose} fileButtons={fileButtons} />;
+
   return (
-    <Sheet title={mode === 'share' ? t.shareTitle : t.saveTitle(rides.length)} onClose={onClose}>
-      <p className="hint">{mode === 'share' ? t.shareHint : t.saveHint}</p>
-      <h3>{t.fileFormat}</h3>
-      <FormatPicker value={format} onChange={setFormat} />
-      {mode === 'share' && one && <Toggle label={t.withPicture} hint={t.withPictureHint} on={image} onChange={setImage} />}
-      <button className="btn btn-link" aria-expanded={expert} onClick={() => setExpert(!expert)}>
-        {expert ? '▾' : '▸'} {t.expertOptions}
-      </button>
-      {expert && (
-        <div className="expert">
+    <Sheet title={one ? t.shareTitle : t.saveTitle(rides.length)} onClose={onClose}>
+      <div className="share-main">
+        {one && picture !== null && (
+          <div className="share-picture">{picture ? <img src={picture} alt={t.pictureAlt} /> : <span className="hint">{t.working}</span>}</div>
+        )}
+        <div className="share-actions">
+          {one && picture !== null && (
+            <>
+              <button className="btn btn-go btn-huge" disabled={busy || !picture} onClick={() => run(() => sharePicture(one, picture!, message))}>
+                {t.sharePicture}
+              </button>
+              <p className="hint">{t.sharePictureHint}</p>
+            </>
+          )}
+          <p className="share-file">
+            <b>{t.asFile(format.toUpperCase())}</b> {canSave ? t.asFileHint : t.asFileHintIos}
+          </p>
+          {fileButtons(format)}
+        </div>
+      </div>
+      <Card className="faq">
+        <details>
+          <summary>{t.sendToApp}</summary>
+          <div className="app-grid">
+            {APP_GUIDES.filter((a) => a.send).map((a) => (
+              <button key={a.id} className="app-btn" onClick={() => setApp(a)}>
+                {a.name}
+              </button>
+            ))}
+          </div>
+        </details>
+        <details>
+          <summary>{t.expertOptions}</summary>
+          <FormatPicker value={format} onChange={setFormat} />
           <p className="hint">{t.expertHint}</p>
-          {mode === 'share' && <Toggle label={t.withMessage} on={message} onChange={setMessage} />}
+          {one && <Toggle label={t.withMessage} on={message} onChange={setMessage} />}
           <Toggle label={t.withCurves} on={curves} onChange={setCurves} />
           <Toggle label={t.withTimes} hint={t.withTimesHint} on={times} onChange={setTimes} />
           <Toggle label={t.withHeight} on={height} onChange={setHeight} />
           <Toggle label={t.withSensors} hint={t.withSensorsHint} on={sensors} onChange={setSensors} />
-        </div>
-      )}
-      <button className="btn btn-go btn-huge" disabled={busy} onClick={() => go()}>
-        {busy ? t.working : mode === 'share' ? t.shareNow : t.saveNow}
-      </button>
-      {note && <p className="hint warn-text">{note}</p>}
-
-      <h3>{t.sendToApp}</h3>
-      <p className="hint">{t.sendToAppHint}</p>
-      <div className="app-grid">
-        {APP_GUIDES.filter((a) => a.send).map((a) => (
-          <button key={a.id} className="app-btn" onClick={() => setApp(a)}>
-            {a.name}
-          </button>
-        ))}
-      </div>
+        </details>
+      </Card>
     </Sheet>
   );
 }
 
 function AppGuideSheet({
   app,
-  busy,
   onBack,
   onClose,
-  onShare,
+  fileButtons,
 }: {
   app: AppGuide;
-  busy: boolean;
   onBack: () => void;
   onClose: () => void;
-  onShare: (f: Format) => void;
+  fileButtons: (f: Format) => ReactNode;
 }) {
   const t = useT();
   const lang = useStore((s) => s.settings.lang);
@@ -162,9 +189,7 @@ function AppGuideSheet({
           <FormatPicker value={format} onChange={setFormat} only={app.formats} />
         </>
       )}
-      <button className="btn btn-go btn-huge" disabled={busy} onClick={() => onShare(format)}>
-        {busy ? t.working : t.shareFile}
-      </button>
+      {fileButtons(format)}
     </Sheet>
   );
 }

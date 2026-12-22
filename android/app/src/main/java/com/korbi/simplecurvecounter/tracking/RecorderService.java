@@ -279,8 +279,9 @@ public class RecorderService extends Service implements LocationListener, Sensor
         // rotation around the "up" axis (gravity sensor points up); counter-clockwise = left
         double up = (e.values[0] * gravity[0] + e.values[1] * gravity[1] + e.values[2] * gravity[2]) / n;
         if (standing) {
-            // background calibration: whatever it "turns" while standing is bias
-            bias += 0.02 * (up - bias);
+            // background calibration: whatever it "turns" while standing is bias. A real bias is
+            // tiny; more than ~3°/s is the phone being picked up, not bias
+            if (Math.abs(up) < 0.05) bias += 0.02 * (up - bias);
             return;
         }
         yawSinceFix += -Math.toDegrees((up - bias) * dt);
@@ -309,6 +310,7 @@ public class RecorderService extends Service implements LocationListener, Sensor
         gSum[0] = gSum[1] = gSum[2] = 0;
         gCount = 0;
         FixLog.get(this).append(location, seaLevelAltitude(location), bearing, yaw, g);
+        RideWidget.checkStale(this);
     }
 
     /**

@@ -78,6 +78,32 @@
             android:foregroundServiceType="location"
         />
 
+        <!-- Home screen widgets -->
+        <receiver android:name=".tracking.RideWidget$Start" android:exported="false" android:label="@string/w_start_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_start" />
+        </receiver>
+        <receiver android:name=".tracking.RideWidget$Ride" android:exported="false" android:label="@string/w_ride">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_ride" />
+        </receiver>
+        <receiver android:name=".tracking.RideWidget$Last" android:exported="false" android:label="@string/w_last">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_last" />
+        </receiver>
+        <receiver android:name=".tracking.RideWidget$All" android:exported="false" android:label="@string/w_all">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_all" />
+        </receiver>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

@@ -73,6 +73,19 @@ export function SettingsScreen() {
           onChange={(theme) => update({ theme })}
           hint={t.themeIconHint}
         />
+        {platform !== 'web' && (
+          <Segmented
+            label={t.rotation}
+            value={s.orientation}
+            options={[
+              { value: 'auto', label: t.rotationAuto },
+              { value: 'portrait', label: t.rotationPortrait },
+              { value: 'landscape', label: t.rotationLandscape },
+            ]}
+            onChange={(orientation) => update({ orientation })}
+            hint={t.rotationHint}
+          />
+        )}
         <Segmented
           label={t.units}
           value={s.units}
@@ -85,6 +98,18 @@ export function SettingsScreen() {
         <Toggle label={t.scenery} hint={t.sceneryHint} on={s.scenery} onChange={(scenery) => update({ scenery })} />
         <Toggle label={t.haptics} on={s.haptics} onChange={(haptics) => update({ haptics })} />
       </Card>
+
+      {platform === 'android' && (
+        <>
+          <h2>{t.secWidgets}</h2>
+          <Card>
+            <p className="hint">{t.widgetsHint}</p>
+            <button className="btn btn-go wide" onClick={() => useStore.getState().openWidgets(0)}>
+              {t.widgetsOpen}
+            </button>
+          </Card>
+        </>
+      )}
 
       <h2>{t.secCounting}</h2>
       <Card>
@@ -172,7 +197,7 @@ export function SettingsScreen() {
         </button>
         <p className="hint">{t.privacy}</p>
       </Card>
-      {saveAll && <ShareSheet rides={exportable} mode="save" onClose={() => setSaveAll(false)} />}
+      {saveAll && <ShareSheet rides={exportable} onClose={() => setSaveAll(false)} />}
     </div>
   );
 }

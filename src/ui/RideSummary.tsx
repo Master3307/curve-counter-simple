@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useStore, useT } from '../store';
 import { fmtDistance, fmtDuration } from './format';
 import { IconCurveLeft, IconCurveRight } from './icons';
-import { MapPreview } from './Map';
+import { MapPicture } from './Map';
 import { ShareSheet } from './Share';
 import { ExportButton } from './components';
 import { tapFeedback } from '../native';
@@ -24,7 +24,7 @@ export function RideSummary() {
     <div className="scrim" onClick={close}>
       <div className="dialog summary" role="dialog" aria-modal="true" aria-label={t.summaryTitle} onClick={(e) => e.stopPropagation()}>
         <h2>{t.summaryTitle}</h2>
-        {ride.shape && <MapPreview shape={ride.shape} curves={ride.curves} />}
+        {ride.shape && <MapPicture ride={ride} />}
         <div className="lr-row big">
           <span className="lr lr-left">
             <IconCurveLeft /> {ride.left}
@@ -48,7 +48,7 @@ export function RideSummary() {
           </ExportButton>
         )}
       </div>
-      {share && <ShareSheet rides={[ride]} mode="share" onClose={() => setShare(false)} />}
+      {share && <ShareSheet rides={[ride]} onClose={() => setShare(false)} />}
     </div>
   );
 }

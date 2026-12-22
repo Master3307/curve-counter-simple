@@ -70,6 +70,8 @@ export type Theme = 'system' | 'light' | 'dark';
 /** max = most accurate (GPS 1 s + sensors 50 Hz) · balanced · saver (GPS 2 s, no sensors) */
 export type Power = 'max' | 'balanced' | 'saver';
 
+export type Orientation = 'auto' | 'portrait' | 'landscape';
+
 export interface Settings {
   lang: Lang;
   auto: boolean;
@@ -78,6 +80,8 @@ export interface Settings {
   units: Units;
   textScale: TextScale;
   theme: Theme;
+  /** how the screen turns: with the phone, or fixed */
+  orientation: Orientation;
   haptics: boolean;
   power: Power;
   /** show the running ride on a smart watch (Android: extra notification) */
@@ -155,6 +159,8 @@ export interface State {
   summaryId: string | null;
   /** last undoable action (not persisted) */
   undo: UndoEntry | null;
+  /** widget page (not persisted): null = closed, 0 = open, more = open with this widget being edited */
+  widgetPage: number | null;
   hydrated: boolean;
 
   setTab(tab: Tab): void;
@@ -183,6 +189,7 @@ export interface State {
   countRide(): void;
   setLicense(patch: Partial<License>): void;
   openPaywall(reason: PaywallReason | null): void;
+  openWidgets(page: number | null): void;
 }
 
 /** Store edition without the unlock. */
@@ -233,6 +240,7 @@ export const DEFAULT_SETTINGS: Settings = {
   units: 'metric',
   textScale: 1,
   theme: 'system',
+  orientation: 'auto',
   haptics: true,
   power: 'balanced',
   /** off: on the phone it is a second notification next to the permanent one */
@@ -262,12 +270,14 @@ export const useStore = create<State>()(
       live: { speed: 0, gpsWeak: false, demo: false, problem: null, noGps: false },
       undo: null,
       summaryId: null,
+      widgetPage: null,
       hydrated: false,
 
       setTab: (tab) => set({ tab }),
       countRide: () => set({ license: { ...get().license, used: get().license.used + 1 } }),
       setLicense: (patch) => set({ license: { ...get().license, ...patch } }),
       openPaywall: (paywall) => set({ paywall }),
+      openWidgets: (widgetPage) => set({ widgetPage }),
       setPhase: (phase) => set({ phase }),
       setSession: (session) => set({ session }),
       setLive: (live) => set({ live: { ...get().live, ...live } }),

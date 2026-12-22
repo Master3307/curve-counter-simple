@@ -28,9 +28,7 @@ export const IconCurveLeft = (p: SVGProps<SVGSVGElement>) => (
 );
 export const IconRide = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base(p)}>
-    <circle cx="5.5" cy="16.5" r="3.5" />
-    <circle cx="18.5" cy="16.5" r="3.5" />
-    <path d="M5.5 16.5l4-7h5l4 7M9.5 9.5L8 6H5.5M14.5 9.5l1.5-3.5h2.5" />
+    <path d="M8 4L3.5 20M16 4l4.5 16M12 4v2.5M12 10.5v3M12 17.5V20" />
   </svg>
 );
 export const IconList = (p: SVGProps<SVGSVGElement>) => (

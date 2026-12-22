@@ -6,7 +6,7 @@ import { LocalNotifications } from '@capacitor/local-notifications';
 import { AndroidSettings, IOSSettings, NativeSettings } from 'capacitor-native-settings';
 import { registerPlugin } from '@capacitor/core';
 import { brandFor, guideFor, type Action, type Brand } from './guides/guides';
-import { useStore } from './store';
+import { useStore, type Orientation } from './store';
 
 export const isNative = Capacitor.isNativePlatform();
 export const platform = Capacitor.getPlatform();
@@ -44,6 +44,8 @@ interface SetupPlugin {
     gyro?: boolean;
   }>;
   open(options: { key: Action }): Promise<{ opened: boolean }>;
+  /** also on iPhone (ios/App/App/SceneDelegate.swift) */
+  orient(options: { mode: Orientation }): Promise<void>;
 }
 const Setup = registerPlugin<SetupPlugin>('Setup');
 
@@ -154,6 +156,11 @@ export async function runChecks(): Promise<Checks> {
     /* ignore */
   }
   return res;
+}
+
+/** Turns the screen with the phone ('auto') or keeps it upright / sideways. */
+export function setOrientation(mode: Orientation) {
+  if (isNative) Setup.orient({ mode }).catch(() => {});
 }
 
 const openApp = () => NativeSettings.open({ optionAndroid: AndroidSettings.ApplicationDetails, optionIOS: IOSSettings.App });
