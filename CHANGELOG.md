@@ -1,11 +1,38 @@
 # Changelog
 
-## Unreleased
+## 1.2.0 – 2026-12-22
 
 **Two editions.** The store edition (Google Play, App Store) has 2 free rides, then a one-time
 unlock bought in the app (Google Play Billing / StoreKit). The dev edition ("Curve Counter Dev",
 GitHub Releases, Android) is free, keeps the test rides and installs next to the store app.
 
+- The screen turns with the phone, with its own landscape layout: tabs on the right under the thumb,
+  counters and start button side by side, ride cards next to each other, map with the curve info
+  beside it. Settings → "Screen rotation" keeps it in portrait or landscape. On Android the system's
+  back/home bar hides in landscape on phones; a swipe from the edge shows it.
+- New big map: tap a ride's picture to open it full screen. Two large buttons go from curve to curve,
+  a fixed panel shows everything about the curve in large text, "Whole ride" brings you back.
+  Arrows show left and right, and a tap near a curve is enough. The small map in the details, which
+  caught the finger while scrolling, is gone.
+- Share: a preview of the picture with one big button comes first; the file is separate, so friends no
+  longer get a file they can't open. "Save" on Android now really saves into the Documents folder.
+  The picture has a new look that matches the app, light or dark like your setting. File types, expert
+  options and app guides are folded away, and the view closes after sharing.
+- Settings: the marker of the choice buttons slides to your choice, and the choices stand in one row or
+  one column. "Show mountain picture" now says what it does.
+- Android: four home screen widgets that look like the app: start button, current ride, last ride, all
+  curves. They resize from one cell to the whole screen and show more the larger they are.
+  Text is never cut off: it shrinks, wraps or makes room for the numbers. Settings →
+  "Widgets" shows previews, adds them, and changes each one (colours, background, text size, what it shows).
+- Rides: "Import ride" moved to the bottom, next to "Export all", so your rides come first.
+- Help: answers slide open softly, and the questions are bigger to tap. New road icon for the Ride tab.
+- Android: the number of open settings sits on the Help icon again, not below it.
+- Android recorder: picking up the phone while standing no longer spoils the gyroscope calibration.
+- KML/KMZ exports now also carry the app version and curve settings (KML `ExtendedData`).
+  CSV import skips `#` comment lines above the header.
+- Curves are counted much closer to the road: false curves on straight roads and one "curve" over
+  several kilometres are gone, sharp corners are no longer missed. The GPS course now replaces the
+  gyroscope, which turned with the phone in the hand. Saved rides are recounted.
 - Store edition: export and share are greyed out until unlocked; old rides stay viewable and
   deletable; "Restore purchase" in Settings; test rides removed.
 - System look: iOS-style tab bar and sheets on iPhone, Material 3 navigation bar on Android, status
@@ -16,11 +43,6 @@ GitHub Releases, Android) is free, keeps the test rides and installs next to the
 - Curve detection: circling a car park at the end of a ride no longer counts as one huge curve
   (more than a full circle below 30 km/h is dropped). Saved rides are recounted.
 - CI compiles the Android (both editions) and iOS code on every push.
-
-## Unreleased
-
-- KML/KMZ and CSV exports now also carry the app version and curve settings (KML `ExtendedData`,
-  a `#` comment line above the CSV header). CSV import skips such comment lines.
 
 ## 1.1.0 – 2026-12-02
 

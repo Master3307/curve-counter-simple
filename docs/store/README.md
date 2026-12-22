@@ -96,6 +96,8 @@ and US prices don't. What works:
 - DE (≤ 80): Zählt deine Links- und Rechtskurven – einfach starten und losfahren.
 - EN (≤ 80): Counts your left and right curves – just press start and ride.
 
+Leave out the line about widgets in the App Store; they exist only on Android.
+
 **Description (DE)**
 
 > Wie kurvig war deine Tour? Curve Counter Simple zählt beim Motorrad-, Roller- oder Autofahren
@@ -105,6 +107,7 @@ and US prices don't. What works:
 > • Zählt weiter bei gesperrtem Bildschirm
 > • Karte jeder Fahrt mit allen Kurven, Höhenprofil, Tempo in Kurven
 > • Strecken vergleichen: dieselbe Runde, mehrere Fahrten
+> • Widgets für den Startbildschirm: Fahrt starten und Kurven sehen, ohne die App zu öffnen (nur Android)
 > • Import und Export: GPX, KML, KMZ, CSV, GeoJSON
 > • Deine Fahrten bleiben auf deinem Gerät. Kein Konto, keine Werbung, kein Abo
 >
@@ -119,6 +122,7 @@ and US prices don't. What works:
 > • Keeps counting with the screen locked
 > • A map of every ride with all curves, height profile and speed in curves
 > • Compare routes: the same loop, several rides
+> • Home screen widgets: start a ride and see your curves without opening the app (Android only)
 > • Import and export: GPX, KML, KMZ, CSV, GeoJSON
 > • Your rides stay on your device. No account, no ads, no subscription
 >
@@ -133,7 +137,7 @@ and US prices don't. What works:
 `pnpm screenshots` photographs every screen (`docs/screenshots/`). Extra URL parameters:
 `&platform=ios|android` for the platform look and `&edition=store` for the store edition; `shot=paywall`
 shows the unlock screen. Stores need: Play ≥ 2 phone screenshots; App Store 6.9" iPhone
-(1320 × 2868) and 13" iPad (2064 × 2752) – use `--window-size` in `scripts/screenshots.mjs`.
+(1320 × 2868) and 13" iPad (2064 × 2752) – change `width`, `height` and `deviceScaleFactor` in `scripts/screenshots.mjs`.
 
 ## Testing on your iPad (from Linux)
 

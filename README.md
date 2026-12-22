@@ -24,10 +24,13 @@
 </p>
 <p align="center">
   <img src="docs/screenshots/welcome.png" width="19%" alt="First start">
-  <img src="docs/screenshots/share.png" width="19%" alt="Share with file format picker">
+  <img src="docs/screenshots/share.png" width="19%" alt="Share a ride as a picture">
   <img src="docs/screenshots/settings.png" width="19%" alt="Settings">
-  <img src="docs/screenshots/help.png" width="19%" alt="Help and setup check">
+  <img src="docs/screenshots/help.png" width="19%" alt="Help with questions and answers">
   <img src="docs/screenshots/ride.png" width="19%" alt="Ready to ride (light)">
+</p>
+<p align="center">
+  <img src="docs/screenshots/widgets.png" width="96%" alt="Home screen widgets: start button, current ride, last ride, all curves">
 </p>
 
 <sub>Screenshots use simulated sample rides and are made with <code>pnpm screenshots</code>.</sub>
@@ -47,8 +50,8 @@ Nothing to calibrate – the app learns in the background how the phone is lying
   GPS direction of travel (Doppler) and the gyroscope as an "invisible compass" – fused, with a
   second check after every ride (lane changes, overtakes and bus bays don't count).
   Every curve gets a confidence: *sure*, *likely* or *unsure*. [Details and tuning →](docs/curve-detection.md)
-- **Map** for every ride (OpenStreetMap): zoom, full screen, tap a curve or any point of the track
-  for time, speed, height and distance there.
+- **Map** for every ride (OpenStreetMap): tap the ride's picture, then step from curve to curve with two
+  large buttons, or tap near a curve or any point of the track to see what happened there.
 - **Routes**: rides with the same start and end are grouped automatically; another road becomes a
   *variant*. Merge rides and routes by hand – with a check (and a question) if start or end are apart.
 - **Ride details**: curves per 100 km, strength classes, strongest curve with approx. lean angle,
@@ -56,16 +59,19 @@ Nothing to calibrate – the app learns in the background how the phone is lying
 - **Files in and out**: GPX *(recommended)*, KML, KMZ, CSV, GeoJSON – export, import, "Open with" and
   "Share to". Extra data in files (heart rate, cadence, temperature, power, waypoints, description)
   is shown too.
-- **Share** with the share sheet – with a rendered map picture, the file, or both; expert options to
-  leave out curves, times, height or sensor data. Step-by-step guides for **Strava, Garmin Connect,
+- **Share** a map picture with friends in one tap, or send the ride as a file or save it on the phone;
+  expert options leave out curves, times, height or sensor data. Step-by-step guides for **Strava, Garmin Connect,
   Komoot, AllTrails, Google Maps (My Maps), Google Earth, Gaia GPS, Wahoo, Suunto, BMW Motorrad
   Connected, calimoto / Kurviger**.
 - **Setup check** that says how important each setting really is (*must have*, *important*,
   *recommended*, *can stay off*), what happens if you skip it, and fixes it with one button. Before a
   ride the app warns if something important is missing. Guides for every major phone brand.
+- **Home screen widgets** (Android): start button, current ride, last ride and all curves, in the look of
+  the app. Drag them from one cell to the whole screen; larger ones show more. Settings → Widgets shows
+  previews, adds them and gives each one its own colours, background, text size and content.
 - **Battery modes**: accurate · normal · saver. **Smart watch**: the running ride on Wear OS.
 - **Undo** for everything destructive. **Swipe** between tabs. German first, English one tap away.
-  Text size, light / dark / like phone, calm animated mountain scenery (can be switched off).
+  Portrait and landscape (turns with the phone or stays fixed), text size, light / dark / like phone, calm animated mountain scenery (can be switched off).
 - **Private**: no account, no ads, no tracking. Everything stays on the phone.
 - **Fair price**: the first 2 rides are free, then a one-time unlock (about 2 €). No subscription.
 
@@ -99,7 +105,7 @@ Doppler course and gyroscope, and a sliding window finds where turning starts an
 A curve is a change of direction of at least **20° / 30° / 45°** (setting), driven while moving;
 S-bends are two curves, a roundabout or hairpin is one, wide motorway bends count from 45° and are
 marked "wide". Saved rides are recounted automatically when the detector improves.
-The full definition, the six real-world tuning changes (each with symptom, change and trade-off)
+The full definition, every tuning change on real rides (with symptom, change and trade-off)
 and the before/after on real rides are in **[docs/curve-detection.md](docs/curve-detection.md)**.
 
 <h2>🤖・How this was made (AI)</h2>
@@ -136,9 +142,11 @@ src/logic/     curves.ts (detector) · analyze.ts (after-ride check) · motion.t
 src/tracking/  engine.ts · source.ts · fileIo.ts (share / import) · tracks.ts · plugin.ts
 src/screens/   Ride · Rides (+ routes) · Settings · Help (+ about)
 src/ui/        Map (Leaflet) · Share · SetupCheck · Onboarding · Scenery · mapImage …
+src/widgets.ts what the home screen widgets show (texts and numbers) · src/ui/WidgetSheet.tsx  widget page
 src/guides/    phone-brand guides · app guides (send to / bring from)
 android/…/tracking/  RecorderService (GPS + gyro + gravity, energy modes, watch notification) ·
-               FixLog · SetupPlugin · InboxPlugin · StorePlugin (Play Billing)
+               FixLog · SetupPlugin · InboxPlugin · StorePlugin (Play Billing) ·
+               RideWidget + WidgetArt (home screen widgets, drawn for every size) · WidgetsPlugin
 ios/App/App/SceneDelegate.swift  StorePlugin (StoreKit 2)
 src/purchase.ts  edition (store / dev), the one-time unlock · docs/store/  publishing checklist
 ```
