@@ -29,6 +29,25 @@ describe('file formats', () => {
     expect(prep.kind).toBe(fmt === 'kml' || fmt === 'kmz' ? 'route' : 'ride');
   });
 
+  it.each(['kml', 'geojson'] as const)('%s: carries app version and settings, and still imports', async (fmt) => {
+    const app = { version: '1.1.0', algo: 5, sensitivity: 'normal', auto: false, power: undefined };
+    const out = writeFormat(fmt, { ...RIDE, app }, FIXES) as string;
+    expect(out).toContain('1.1.0');
+    expect(out).toContain('normal');
+    expect(out).not.toContain('power');
+    if (fmt === 'kml') expect(out).toContain('<Data name="app_version"><value>1.1.0</value></Data>');
+    const prep = prepareImport(await parseAny('shared-file', bytes(out))); // no extension: detected by content
+    expect(prep.fixes).toHaveLength(FIXES.length);
+  });
+
+  it('CSV: export starts with the column names, import skips comments but not a commented header', async () => {
+    expect(writeFormat('csv', { ...RIDE, app: { version: '1.1.0' } }, FIXES)).toMatch(/^time,lat,lon,/);
+    const rows = '\n2026-06-01T09:00:00Z,47.5,11.25\n2026-06-01T09:00:01Z,47.5001,11.25\n';
+    for (const head of ['# time,lat,lon', '# some GPS tool\ntime,lat,lon']) {
+      expect((await parseAny('shared-file', bytes(head + rows))).segments[0]).toHaveLength(2);
+    }
+  });
+
   it('detects formats by content, not only by name', () => {
     expect(detectFormat('x.txt', bytes('<?xml version="1.0"?><gpx>'))).toBe('gpx');
     expect(detectFormat('x', bytes('<kml xmlns="http://www.opengis.net/kml/2.2">'))).toBe('kml');

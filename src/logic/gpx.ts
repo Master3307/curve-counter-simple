@@ -43,6 +43,10 @@ export interface ExportOptions {
   height?: boolean;
 }
 
+/** The set values of `ride.app` as strings, in a fixed order (GPX and KML). */
+export const appEntries = (ride: GpxRide): [string, string][] =>
+  Object.entries(ride.app ?? {}).flatMap(([k, v]) => (v == null ? [] : [[k, String(v)] as [string, string]]));
+
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const iso = (t: number) => new Date(t).toISOString();
 const r = (v: number, d: number) => Number(v.toFixed(d));
@@ -54,9 +58,8 @@ export function writeGpx(ride: GpxRide, fixes: Fix[], opts: ExportOptions = {}):
   out.push(
     `<gpx version="1.1" creator="${APP_CREATOR}" xmlns="http://www.topografix.com/GPX/1/1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:scc="${SCC_NS}" xsi:schemaLocation="http://www.topografix.com/GPX/1/1 http://www.topografix.com/GPX/1/1/gpx.xsd">`,
   );
-  const app = Object.entries(ride.app ?? {})
-    .filter(([, v]) => v != null)
-    .map(([k, v]) => ` ${k}="${esc(String(v))}"`)
+  const app = appEntries(ride)
+    .map(([k, v]) => ` ${k}="${esc(v)}"`)
     .join('');
   out.push(
     `  <metadata><name>${esc(ride.name)}</name>${times ? `<time>${iso(ride.startedAt)}</time>` : ''}` +

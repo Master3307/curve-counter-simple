@@ -14,10 +14,10 @@ saved numbers). Unit tests: `src/logic/curves.test.ts`.
    | Source | Trust | Good at | Weak at |
    | --- | --- | --- | --- |
    | Position course (bearing between smoothed positions) | base | always there | jitter at low speed, multipath |
-   | Doppler course (`Location.getBearing`) | 50 % weight | calm while moving | useless below ~3 m/s |
-   | Gyroscope around the gravity axis ("invisible compass") | 65 % weight | sharp, fast, phone position doesn't matter | slow drift (bias learned while standing) |
+   | Doppler course (`Location.getBearing`) | 50 % weight, used before the gyro | calm while moving | useless below ~3 m/s |
+   | Gyroscope around the gravity axis ("invisible compass") | 65 % weight, only if the GPS gives no course | sharp, fast | turns with the hand, wrong zero after a stop |
 
-   A position jump that course/gyro don't confirm is ignored. A source that keeps disagreeing on clear
+   Positions and course are averaged. With the gyro, a position jump it doesn't confirm is ignored. A source that keeps disagreeing on clear
    turns (stuck sensor, phone turning inside a pocket) loses trust and is switched off.
 4. **Sliding windows**: 100 m (normal curves) and 500 m (wide motorway sweepers) → small state machines
    open a curve when turning starts and close it when the road is straight again.
@@ -110,6 +110,26 @@ going the *other* way. Changes:
 Result: the v0.9 rides and both planned routes give exactly the same counts as before; on the 1.0
 rides only real ramp loops and roundabouts stay above 250°.
 
+### Algo 7: GPS course instead of the gyroscope
+
+The 3 Dec ride (v1.1) had one "1148°" curve, 5.9 km long at 94 km/h. After a stop the recorder had
+learned a wrong gyro zero (the phone was in the hand), so the gyro "turned" 7° every second on
+straight roads; on the 2 Dec morning ride it was 21°. Checked on all recorded rides by zooming in,
+drawing rides on the same road over each other and measuring each curve's angle on the raw track:
+
+| Normal setting | algo 6 | gyro with measured zero | GPS course, calmer wins | **GPS course, averaged** |
+| --- | --- | --- | --- | --- |
+| Mean angle error | 29.3° | 22.2° | 18.3° | **16.6°** |
+| Curves off by > 45° | 61 | 40 | 25 | **25** |
+
+- With a GPS course the gyro is ignored. Even with its zero corrected it drew curves on straight roads.
+- Position and course are averaged. The course runs about a second ahead, so taking the calmer one per
+  step cut sharp corners twice.
+- A slow chain of turns over 360° (around a block, a car park) is cut at straights of ≥ 20 m. Parts
+  below 12 km/h are parking and don't count. Before, the whole chain was dropped, with the real
+  junction at its start.
+- Trade-off: where the GPS itself jumps (between houses, in car parks) turns can still be missed or wrong.
+
 ### Confidence
 
 `0.35 × clear angle margin + 0.35 × source agreement + 0.3 × GPS accuracy` (− 0.25 for slow, very
@@ -122,3 +142,17 @@ dots on the map. It is a hint for the rider, not used for counting.
 - An on-device model: needs hand-labelled rides first. The "unsure" marks are a first step towards
   collecting that ground truth.
 - A native (Kotlin/Swift) port, so the phone notification shows live counts while the app sleeps.
+
+### Checked against the real road map
+
+The counted curves were compared with OpenStreetMap roads in two areas the rides pass through
+"Agrees" = the mapped road turns the same way there.
+
+| Setting | Counted | Road agrees | Clear road bends (≥ 35° in 100 m) | Missed |
+| ------- | ------- | ----------- | --------------------------------- | ------ |
+| few     | 56      | 53          | 55                                | 3      |
+| normal  | 72      | 63          | 55                                | 1      |
+| many    | 83      | 72          | 55                                | 0      |
+
+Most of the 9 that disagree at "normal" are short right-left pairs 1–4 s apart (roundabouts, swinging
+out before a turn): the check looks 40 m further on both sides and mixes the two.

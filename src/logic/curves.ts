@@ -11,9 +11,9 @@
  *   1. position course  – bearing between smoothed positions. Always there, noisy at low speed
  *                          and with bad accuracy (multipath, trees, buildings).
  *   2. Doppler course    – the GPS chip's own course over ground. Calm while moving ≥ 3 m/s.
- *   3. gyroscope         – yaw rate around the gravity axis ("invisible compass"), works with the
- *                          phone in any position. Excellent short-term, drifts long-term.
- * When (2) or (3) are there, a position jump that the other sources don't confirm is ignored.
+ *   3. gyroscope         – yaw rate around the gravity axis ("invisible compass"). Only used when
+ *                          the GPS gives no course: a phone in the hand makes it turn on its own.
+ * (1) and (2) are averaged. With (3), a position jump that it doesn't confirm is ignored.
  *
  * What counts as ONE curve (the definition the ground truth is labelled with):
  * - a continuous change of direction ≥ MIN_ANGLE in one direction, driven while moving;
@@ -331,6 +331,8 @@ export class CurveDetector {
   private altPending = 0;
   private altKind: '' | 'c' | 'g' = '';
   private prevBearing: number | null = null;
+  /** the phone's GPS gives a course: the gyro is not needed */
+  private hasCourse = false;
   /** one-step delay to catch spikes (turn hard, turn straight back) */
   private held: Step | null = null;
   /** standing since (epoch ms), and fixes held back until movement is confirmed */
@@ -358,8 +360,11 @@ export class CurveDetector {
   /** Feed one GPS fix. Returns the curves that were completed by it (usually none). */
   push(fix: Fix): Curve[] {
     const out: Curve[] = [];
+    // The GPS course beats the gyro on every real ride: a phone in the hand or a wrongly learned
+    // zero makes the gyro "turn" on straight roads. So the gyro only helps rides without a course.
+    if (fix.bearing != null && Number.isFinite(fix.bearing)) this.hasCourse = true;
     // the gyro turning of every fix counts, also of fixes that are skipped below
-    if (fix.yaw != null && Number.isFinite(fix.yaw)) {
+    if (!this.hasCourse && fix.yaw != null && Number.isFinite(fix.yaw)) {
       // a vehicle can't turn tighter than ~3 m radius: more gyro turning than the distance moved
       // allows is the phone being handled (pocket, hand, walking), not the road
       // measured from the previous fix of any kind: yaw is the turn since that fix, also when it was skipped
@@ -429,7 +434,7 @@ export class CurveDetector {
   }
 
   private process(fix: Fix, speed: number, out: Curve[]) {
-    // Doppler course as the second source (only when there's no gyroscope)
+    // Doppler course as the second source (better than the gyroscope, see push)
     if (fix.bearing != null && Number.isFinite(fix.bearing) && speed >= 3) {
       if (this.altKind !== 'g' && this.prevBearing != null) {
         this.altPending += angleDiff(this.prevBearing, fix.bearing);
@@ -562,11 +567,13 @@ export class CurveDetector {
     }
     if (altTurn != null && this.altTrust < 0.5) altTurn = null;
     if (altTurn != null) {
-      const wAlt = alt === 'g' ? 0.65 : 0.5;
-      // big disagreement: trust the calmer source (a position jump, or a phone spinning in a pocket)
+      // GPS course: always the average. It runs about a second ahead of the smoothed positions, so
+      // taking the calmer one per step would cut a sharp corner twice.
+      if (alt === 'c') turn = (posTurn + altTurn) / 2;
+      // gyro, big disagreement: trust the calmer source (a position jump, or a phone spinning in a pocket)
       // (positions only lag, they don't lose angle: a real sharp corner still adds up)
-      if (Math.abs(posTurn - altTurn) > 25) turn = Math.abs(altTurn) < Math.abs(posTurn) ? altTurn : posTurn;
-      else turn = (1 - wAlt) * posTurn + wAlt * altTurn;
+      else if (Math.abs(posTurn - altTurn) > 25) turn = Math.abs(altTurn) < Math.abs(posTurn) ? altTurn : posTurn;
+      else turn = 0.35 * posTurn + 0.65 * altTurn;
     }
     const s: Step = { d: this.dist, t: p.t, lat: p.lat, lon: p.lon, speed, turn, posTurn, altTurn, alt: altTurn == null ? '' : alt, accuracy: fix.accuracy, g: fix.g };
     this.learnUpright(s);
@@ -640,7 +647,10 @@ export class CurveDetector {
     const total = Math.abs(sumTurn(c.steps));
     const [i10, , i90] = turningIndices(c.steps, sumTurn(c.steps));
     const meanTurn = total / Math.max(1, i90 - i10 + 1);
-    for (const [a, b] of straights(c.steps, this.o.step, this.o.splitGap, meanTurn)) {
+    // slow and more than a full circle: several corners around a block or car park, not one curve
+    const chain = total > 360 && mean(c.steps.map((s) => s.speed)) < 30 / 3.6;
+    const gap = chain ? 20 : this.o.splitGap;
+    for (const [a, b] of straights(c.steps, this.o.step, gap, meanTurn)) {
       const offset = c.steps.length - rest.length;
       const ia = a - offset;
       const ib = b - offset;
@@ -653,7 +663,8 @@ export class CurveDetector {
       }
     }
     parts.push({ dir: c.dir, steps: rest });
-    return parts;
+    // the slow parts of such a chain are parking, not corners
+    return chain && parts.length > 1 ? parts.filter((p) => mean(p.steps.map((s) => s.speed)) >= 12 / 3.6) : parts;
   }
 
   private toCurve({ dir, steps }: Closed, wide: boolean): Curve | null {

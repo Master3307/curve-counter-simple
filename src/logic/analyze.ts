@@ -23,9 +23,11 @@ import { motionStats, type MotionStats } from './motion';
  * course + gyro fusion, straight splitting, reversal check, jog filter, confidence ·
  * 5 = v1.1: gyro turning capped to what the distance moved allows, gyro loses trust when it turns
  * far more than the road, no gyro while standing, no slow curves over 360° ·
- * 6 = curves over 360° dropped below 30 km/h (was 15): car park circling at the end of a ride
+ * 6 = curves over 360° dropped below 30 km/h (was 15): car park circling at the end of a ride ·
+ * 7 = GPS course instead of the gyro and averaged with the positions, slow chains over 360° are cut
+ * into their corners
  */
-export const ALGO_VERSION = 6;
+export const ALGO_VERSION = 7;
 
 export interface Analysis {
   curves: Curve[];

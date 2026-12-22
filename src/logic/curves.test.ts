@@ -45,6 +45,40 @@ describe('CurveDetector', () => {
     expect(c[0].angle).toBeLessThan(105);
   });
 
+  it.each(['few', 'normal', 'many'] as const)('%s: a gyro with a wrong zero hides nothing when the GPS has a course', (sensitivity) => {
+    // real 1.1.0 ride (3 Dec): the gyro said −7° every second, 5.9 km became one 1148° curve
+    const fixes = simulate([
+      { kind: 'straight', length: 1500, speedKmh: 70 },
+      { kind: 'arc', radius: 60, angle: 80, speedKmh: 45 },
+      { kind: 'straight', length: 400, speedKmh: 70 },
+      { kind: 'arc', radius: 60, angle: -80, speedKmh: 45 },
+      { kind: 'straight', length: 1500, speedKmh: 70 },
+    ]);
+    const c = run(fixes.map((f, i) => ({ ...f, yaw: -7, bearing: bearing(fixes[Math.max(1, i) - 1], fixes[Math.max(1, i)]) })), { sensitivity });
+    expect(dirs(c)).toBe('RL');
+    for (const x of c) expect(Math.abs(x.angle - 80)).toBeLessThan(12);
+  });
+
+  it('keeps a sharp corner when the GPS course runs ahead of the positions', () => {
+    const fixes = simulate([
+      { kind: 'straight', length: 200, speedKmh: 25 },
+      { kind: 'arc', radius: 6, angle: -95, speedKmh: 20 },
+      { kind: 'straight', length: 200, speedKmh: 25 },
+    ]);
+    const at = (i: number) => fixes[Math.min(fixes.length - 1, Math.max(0, i))];
+    const c = run(fixes.map((f, i) => ({ ...f, bearing: i < fixes.length - 2 ? bearing(at(i + 1), at(i + 2)) : bearing(at(i - 1), at(i)) })));
+    expect(dirs(c)).toBe('L');
+    expect(c[0].angle).toBeGreaterThan(75);
+  });
+
+  it('counts the corners of a slow lap around a block, not one curve over 360°', () => {
+    const side: Leg = { kind: 'straight', length: 45, speedKmh: 20 };
+    const corner: Leg = { kind: 'arc', radius: 8, angle: -90, speedKmh: 18 };
+    const c = run(simulate([{ ...side, length: 200 }, corner, side, corner, side, corner, side, corner, side, corner, { ...side, length: 200 }]));
+    expect(c.length).toBeGreaterThanOrEqual(2);
+    expect(Math.max(...c.map((x) => x.angle))).toBeLessThanOrEqual(360);
+  });
+
   it('counts one right curve', () => {
     const c = run(
       simulate([

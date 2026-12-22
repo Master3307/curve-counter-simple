@@ -14,7 +14,7 @@
  * compressed zips are inflated with the platform's DecompressionStream).
  */
 import type { Fix } from './geo';
-import { ATTR, child, GpxError, parseGpx, writeGpx, type ExportOptions, type GpxRide, type ParsedGpx, type ParsedPoint, type Waypoint } from './gpx';
+import { appEntries, ATTR, child, GpxError, parseGpx, writeGpx, type ExportOptions, type GpxRide, type ParsedGpx, type ParsedPoint, type Waypoint } from './gpx';
 
 export type Format = 'gpx' | 'kml' | 'kmz' | 'csv' | 'geojson';
 export const FORMATS: Format[] = ['gpx', 'kml', 'kmz', 'csv', 'geojson'];
@@ -44,6 +44,8 @@ export function writeKml(ride: GpxRide, fixes: Fix[], opts: ExportOptions = {}):
   out.push('<Style id="track"><LineStyle><color>ff2a8cf2</color><width>5</width></LineStyle></Style>');
   out.push('<Style id="left"><IconStyle><color>ffd05b1c</color></IconStyle></Style>');
   out.push('<Style id="right"><IconStyle><color>ff0c48c8</color></IconStyle></Style>');
+  const app = appEntries(ride);
+  if (app.length) out.push(`<ExtendedData>${app.map(([k, v]) => `<Data name="app_${k}"><value>${esc(v)}</value></Data>`).join('')}</ExtendedData>`);
   out.push(`<Placemark><name>${esc(ride.name)}</name>`);
   out.push(`<description>↰ ${ride.left} · ${ride.right} ↱ · ${r(ride.distanceM / 1000, 1)} km</description>`);
   if (times && fixes.length) out.push(`<TimeSpan><begin>${iso(fixes[0].t)}</begin><end>${iso(fixes[fixes.length - 1].t)}</end></TimeSpan>`);
@@ -63,7 +65,7 @@ export function writeKml(ride: GpxRide, fixes: Fix[], opts: ExportOptions = {}):
   return out.join('\n') + '\n';
 }
 
-export function writeCsv(ride: GpxRide, fixes: Fix[], opts: ExportOptions = {}): string {
+export function writeCsv(fixes: Fix[], opts: ExportOptions = {}): string {
   const { times = true, height = true, sensors = true } = opts;
   const head = ['lat', 'lon'];
   if (times) head.unshift('time');
@@ -79,7 +81,6 @@ export function writeCsv(ride: GpxRide, fixes: Fix[], opts: ExportOptions = {}):
     if (sensors) row.push(r(f.accuracy, 1), f.bearing != null ? r(f.bearing, 1) : '', f.yaw != null ? r(f.yaw, 2) : '');
     lines.push(row.join(','));
   }
-  void ride;
   return lines.join('\n') + '\n';
 }
 
@@ -132,7 +133,7 @@ export function writeFormat(format: Format, ride: GpxRide, fixes: Fix[], opts: E
     case 'kmz':
       return zip([{ name: 'doc.kml', data: new TextEncoder().encode(writeKml(ride, fixes, opts)) }]);
     case 'csv':
-      return writeCsv(ride, fixes, opts);
+      return writeCsv(fixes, opts);
     case 'geojson':
       return writeGeoJson(ride, fixes, opts);
   }
@@ -334,6 +335,8 @@ function csvSplit(line: string, sep: string): string[] {
 
 export function parseCsv(text: string): ParsedGpx {
   const lines = text.replace(/^﻿/, '').split(/\r?\n/).filter((l) => l.trim());
+  // comment lines other GPS tools write above the header; "# time,lat,lon" is the header itself
+  while (lines[0]?.startsWith('#') && !/\blat.*\bl(on|ng)/i.test(lines[0])) lines.shift();
   if (lines.length < 3) throw new GpxError('CSV too short');
   const sep = [',', ';', '\t'].sort((a, b) => lines[0].split(b).length - lines[0].split(a).length)[0];
   const head = csvSplit(lines[0], sep).map((h) => h.toLowerCase());
@@ -441,7 +444,7 @@ export function detectFormat(name: string, head: Uint8Array): Format | null {
   if (text.startsWith('{')) return 'geojson';
   if (ext === 'gpx' || ext === 'kml' || ext === 'kmz' || ext === 'csv' || ext === 'geojson') return ext;
   if (ext === 'json') return 'geojson';
-  if (/^[^\n]*\b(lat|latitude)\b/i.test(text)) return 'csv';
+  if (/^(?:#[^\n]*\n)*[^\n]*\b(lat|latitude)\b/i.test(text)) return 'csv';
   return null;
 }
 
